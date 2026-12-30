@@ -7,5 +7,5 @@
 - Keep DOM logic in `src/` and provider calls in `worker/`. Validate untrusted input on the server. Keep shared code independent of browser and Worker globals.
 - Use synthetic inquiry data for tests. Keep local development and CI isolated from live email, production credentials and private customer data.
 - Never record inquiry bodies, visitor addresses, credentials or validation tokens in logs, screenshots or test fixtures. Keep real settings out of version control.
-- Run `npm test` and `npm run build` before handoff. Test changed routes in development and preview. For UI changes, check mobile layout, keyboard focus and the Bulgarian copy.
+- Run `npm test` and `npm run build` before handoff. Test changed routes in development and preview. For UI changes, run `npm run test:e2e`. Check mobile layout, keyboard focus and Bulgarian copy in both themes. Keep the light theme as the initial view.
 - Report verification limits. A successful build, a provider response and confirmed inbox receipt are separate outcomes.

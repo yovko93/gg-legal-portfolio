@@ -2,9 +2,9 @@
 
 **Release goal** · A Bulgarian legal services portfolio that sends an inquiry to Georgi’s inbox and lets him reply directly to the visitor.
 
-**Design baseline** · [Approved Variant 2](https://georgi-legal-studio.honest-boar-7629.chatgpt.site) · Private preview · Commit `8a7d52756a2a00688f987dd1fa7b7c069390d7c0`
+**Design baseline** · Approved Variant 2. The private prototype stays separate from the public source tree. Its light palette is the reference for the first visit.
 
-**Status** · M1 is complete. The [private GitHub repository](https://github.com/yovko93/gg-legal-portfolio) uses `main` as its default branch. M2 will import the approved design. The inquiry endpoint returns HTTP 503 until the M4–M5 validation and email work is complete.
+**Status** · M1 and M2 are implemented. The [public GitHub repository](https://github.com/yovko93/gg-legal-portfolio) uses `main` as its default branch. The current inquiry dialog prepares a local draft. The Worker returns HTTP 503 for submissions until M4–M5.
 
 ## 1. Architecture decision
 
@@ -17,7 +17,7 @@ Reuse the existing HTML, CSS, local Manrope fonts, WebP images and SVG illustrat
 | Email | `InquiryEmailService` with a Resend REST adapter | Deliver one plain-text notification to the configured mailbox and set the visitor as the reply address. |
 | Abuse prevention | Cloudflare Turnstile and Worker rate limiting | Verify submissions on the server and limit repeated attempts. |
 | Verification | Vitest, Workers test integration and Playwright | Test validation, email construction, provider errors, keyboard interaction and responsive layouts. |
-| Delivery | Private GitHub repository, GitHub Actions and Wrangler | Run checks on pull requests, test a preview and release a reviewed commit. |
+| Delivery | Public GitHub repository, GitHub Actions and Wrangler | Run checks on pull requests, test a preview and release a reviewed commit. |
 
 The initial site has four services, one form and no signed-in area. One repository and one deployment are sufficient. Keep the mailbox as the working record for v1. A separate .NET API, database, queue and admin interface would add maintenance without meeting an additional launch requirement. Revisit ASP.NET Core if an existing .NET host, client accounts or a case management workflow changes that calculation.
 
@@ -30,12 +30,12 @@ The initial site has four services, one form and no signed-in area. One reposito
 
 ## 2. Delivery roadmap
 
-Estimates assume one developer, access to the approved source and existing artwork, and one language. The **21–32 engineering hours** exclude waiting for DNS changes, account provisioning, content approval and privacy review. Re-estimate if the provider or data-storage requirements change.
+Estimates assume one developer, access to the approved source and existing artwork, and one language. The original **21–32 engineering hours** exclude waiting for DNS changes, account provisioning, content approval and privacy review. Re-estimate if the provider or data-storage requirements change.
 
 | Milestone | Outcome | Hours | Depends on |
 | --- | --- | ---: | --- |
 | M1 | Project foundation and local development | 2–3 | Approved source |
-| M2 | Variant 2 reproduced and responsive | 3–4 | M1 |
+| M2 | Responsive Variant 2 with light and dark themes | 3–4 | M1 |
 | M3 | Inquiry form with review and editing | 3–5 | M2 |
 | M4 | Validated API and abuse prevention | 3–5 | M1 and agreed field names |
 | M5 | Email service and real inbox verification | 3–5 | M3, M4 and approved test infrastructure |
@@ -47,7 +47,7 @@ Start the domain, mailbox and provider review alongside M1. Agree on the request
 
 ### M1 — Project foundation
 
-- [x] **M1.1** Create a private repository named `gg-legal-portfolio`. Use short feature branches with pull requests to `main`. Keep the approved prototype unchanged.
+- [x] **M1.1** Maintain a public repository named `gg-legal-portfolio`. Use short feature branches with pull requests to `main`. Keep the approved prototype unchanged.
 - [x] **M1.2** Create a Vite vanilla TypeScript project. Pin a supported Node.js LTS version, commit the npm lockfile and enable strict type checking. Keep browser types separate from Worker bindings.
 - [x] **M1.3** Add the Cloudflare Vite plugin. Set the Worker entry to `worker/index.ts` and route `/api/*` to the Worker first. Return a real 404 for unknown paths.
 - [x] **M1.4** Define local, staging and production settings. Ignore `.dev.vars`, secrets, generated output and test artifacts. Commit an example file with dummy values only.
@@ -77,14 +77,18 @@ npm run preview
 | `tests/`, `.github/workflows/` | Unit, integration and browser tests, CI and release workflows |
 | `vite.config.ts`, `wrangler.jsonc` | Build, routes, bindings and environment configuration |
 
-### M2 — Preserve Variant 2
+### M2 — Preserve Variant 2 and add a theme switch
 
-- [ ] **M2.1** Import the prototype’s `dist/index.html`, `dist/style.css`, `dist/app.js` and `dist/assets/` as editable source. Exclude prior hosting identifiers, Git metadata and deployment archives.
-- [ ] **M2.2** Keep the mint background, gold underline, arched portrait, scales emblem, four illustrated services and “Как работя” photo. Preserve the Bulgarian type forms.
-- [ ] **M2.3** Preserve section links, active navigation, mobile menu, FAQ and service examples. Use stable IDs instead of array positions for service selection.
-- [ ] **M2.4** Test the layout at 320, 375, 390, 430, 768, 1024 and 1440 CSS pixels. Check keyboard navigation, focus restoration after dialogs, zoom, reduced motion and readable errors.
+- [x] **M2.1** Import the prototype’s `dist/index.html`, `dist/style.css`, `dist/app.js` and `dist/assets/` as editable source. Exclude prior hosting identifiers, Git metadata and deployment archives.
+- [x] **M2.2** Keep the mint background, gold underline, arched portrait, scales emblem, four illustrated services and “Как работя” photo. Preserve the Bulgarian type forms.
+- [x] **M2.3** Preserve section links, active navigation, mobile menu, FAQ and service examples. Use stable IDs instead of array positions for service selection.
+- [x] **M2.4** Test the layout at 320, 375, 390, 430, 768, 1024 and 1440 CSS pixels. Check keyboard navigation, focus restoration after dialogs, zoom, reduced motion and readable errors.
+- [x] **M2.5** Start in light mode. Add a keyboard-accessible moon/sun button to the header for switching between light and dark. Keep the same layout, images and service illustrations in both themes. Apply theme colors to the menu, dialogs, controls, errors and focus indicators.
+- [x] **M2.6** Restore the chosen theme before first paint when storage is available. If storage is blocked, keep the switch functional for the open page. Persist only `gg-theme` (`light` or `dark`). Keep inquiry drafts in memory.
 
-**Acceptance** · The approved desktop and mobile layouts remain recognisable. No text or control is clipped. Each service opens its own example and selects the corresponding inquiry type.
+**Acceptance** · The approved desktop and mobile layouts remain recognisable. No text or control is clipped. Each service opens its own example and selects the corresponding inquiry type. A first visit uses the approved light palette. Selecting dark survives a reload when the browser permits storage.
+
+**Verification** · Chromium layout checks cover both themes at all seven widths, keyboard navigation, focus restoration, blocked storage and reflow at the effective viewport of 200% zoom. Physical device and second-engine checks remain in M7.
 
 ### M3 — Visitor inquiry flow
 
@@ -175,7 +179,7 @@ Subject: Ново запитване — Договори · 73A1F209
 - [ ] **M7.1** Unit-test all four service mappings, empty messages, Bulgarian characters, 2,000/2,001 character boundaries, malformed emails, impossible dates and midnight in Sofia.
 - [ ] **M7.2** Test the Worker with simulated Siteverify and mail responses. Cover rejection, expiry, throttling, quota exhaustion, delayed replies, connectivity loss, idempotency and redaction.
 - [ ] **M7.3** Run Playwright flows for navigation, each service, draft isolation, edit, copy, send, retry, keyboard focus and the mobile menu. Use synthetic data and fake email in CI.
-- [ ] **M7.4** Compare desktop and mobile screenshots against Variant 2. Verify visible focus and contrast. Test on a phone and in a second browser engine before release.
+- [ ] **M7.4** Compare desktop and mobile screenshots against Variant 2. Verify visible focus, contrast and theme persistence in light and dark modes, including the final inquiry and privacy screens. Test on a phone and in a second browser engine before release.
 - [ ] **M7.5** Require a clean install, type check, tests and production build for pull requests. Check asset paths, both HTML pages, security headers and the Turnstile content security policy in staging.
 
 **Acceptance** · All critical checks pass. PRs cannot send real mail. The staging inbox test is recorded separately from automated tests, with no private message content in CI artifacts.
@@ -200,7 +204,7 @@ Subject: Ново запитване — Договори · 73A1F209
 | Data location, retention, privacy notice and provider acceptance | Practice owner | Before handling live inquiries |
 | Release approval and mailbox monitoring contact | Practice owner | M8 |
 
-The first review should show the approved design running from the new repository with all four service examples intact. The second review should demonstrate a complete send and reply through the staging inbox.
+The first review covers both themes and all four service examples in the new repository. The second review should demonstrate a complete send and reply through the staging inbox.
 
 ## 4. Technical references
 

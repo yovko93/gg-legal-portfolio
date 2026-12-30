@@ -1,20 +1,446 @@
 <!doctype html>
-<html lang="bg">
+<html lang="bg" data-theme="light">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="robots" content="noindex, nofollow" />
-    <meta name="theme-color" content="#eff8f5" />
-    <title>Георги | Юрист</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f6fbf9" />
+    <meta
+      name="description"
+      content="Георги, юрист. Изготвяне на жалби до административни органи, договори, документация и оферти за обществени поръчки за възложители и участници."
+    />
+    <title>Георги | Юрист — Правни услуги за граждани и бизнеса</title>
+    <link rel="icon" href="/assets/mark.svg" type="image/svg+xml" />
+    <link rel="preload" as="font" type="font/woff" crossorigin href="/assets/manrope-700Bold.woff" />
+    <link rel="preload" as="font" type="font/woff" crossorigin href="/assets/manrope-400Regular.woff" />
+    <script>
+      // Apply the visitor's choice before the first paint. Only the theme is persistent.
+      try {
+        if (localStorage.getItem("gg-theme") === "dark") {
+          document.documentElement.dataset.theme = "dark";
+        }
+      } catch {
+        /* Storage may be unavailable. Keep the approved light palette. */
+      }
+    </script>
     <link rel="stylesheet" href="/src/style.css" />
     <script type="module" src="/src/main.ts"></script>
   </head>
   <body>
-    <main>
-      <p class="brand">Георги &nbsp; / &nbsp; Юрист</p>
-      <h1>Сайтът е в процес <br />на <span>подготовка.</span></h1>
-      <p>В момента не приемаме запитвания през сайта.</p>
-      <output id="local-status" hidden></output>
+    <svg class="library" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <symbol id="mail" viewBox="0 0 24 24">
+          <rect x="2.1" y="4.3" width="19.8" height="15.4" rx="3" />
+          <path d="m3.3 6 7.3 5.76a2.3 2.3 0 0 0 2.8 0L20.7 6" />
+        </symbol>
+        <symbol id="write" viewBox="0 0 24 24">
+          <path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7" />
+          <path d="m9.3 12.1 9.1-9.2a2.05 2.05 0 0 1 2.9 2.9l-9.1 9.1-4.1 1.2zM16.4 5l2.8 2.8" />
+        </symbol>
+        <symbol id="copy" viewBox="0 0 24 24">
+          <rect x="8" y="8" width="13" height="13" rx="2.5" />
+          <path d="M15.5 5.5V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v8.5c0 1.1.9 2 2 2h.5" />
+        </symbol>
+        <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14" /></symbol>
+        <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19" /></symbol>
+        <symbol id="appeal" viewBox="0 0 80 80">
+          <path d="M9 33 37 12q3-2.2 6 0l28 21v33a3 3 0 0 1-3 3H12a3 3 0 0 1-3-3Z" fill="var(--illustration)" />
+          <path d="M17 39V13a3 3 0 0 1 3-3h40a3 3 0 0 1 3 3v26L40 55Z" fill="var(--paper)" />
+          <path d="M26 21h28M26 29h28M26 37h15" />
+          <path d="m9 33 31 22 31-22M10 68l24-17M70 68 46 51" fill="none" />
+          <path
+            d="m52 35 2.1 4.7 5 1-3.6 3.5.6 5-4.1-2.4-4.5 2.4.9-5-3.8-3.5 5.1-1z"
+            fill="#d4ab67"
+            stroke="none"
+            transform="translate(-1 -2)"
+          />
+        </symbol>
+        <symbol id="contract" viewBox="0 0 80 80">
+          <path d="M51 18h6q3 0 3 3v47q0 3-3 3H21q-3 0-3-3v-6" fill="var(--illustration)" />
+          <path d="M50 54v8q0 3-3 3H13q-3 0-3-3V12q0-3 3-3h25l12 12v9" fill="var(--paper)" />
+          <path d="M38 10v10q0 2 2 2h9" fill="var(--illustration)" />
+          <path d="M18 22h12M18 30h23M18 38h15M17 55c3-7 8-12 9-9 1 4-6.5 14 1 8 4-4 3 1 7 0" />
+          <path d="m38 52 3-10 23-25q2-2 4.2 0l3.3 3q2.1 2 .3 4.2L48 49z" fill="var(--illustration)" />
+          <path d="m38 52 3-10 7 7z" fill="#f3d09a" />
+          <path d="m59 23 7.5 7" />
+        </symbol>
+        <symbol id="institute" viewBox="0 0 80 80">
+          <path d="M7 25 40 8l33 17v2H7Z" fill="var(--illustration)" />
+          <circle cx="40" cy="19.3" r="3.3" fill="#d4ab67" stroke="none" />
+          <path
+            d="M10 32h60M10 61h60M12 32v4h11v-4m-9 4v21h7V36M12 61v-4h11v4m11.5-29v4h11v-4m-9 4v21h7V36m-9 25v-4h11v4M57 32v4h11v-4m-9 4v21h7V36m-9 25v-4h11v4"
+            fill="var(--paper)"
+          />
+          <path d="M10 65h60v5H10z" fill="var(--illustration)" />
+          <path d="M6 70h68" />
+        </symbol>
+        <symbol id="offer" viewBox="0 0 80 80">
+          <path d="M12 65q-3 0-3-3V19q0-3 3-3h18l7 8h26q3 0 3 3v35q0 3-3 3Z" fill="var(--illustration)" />
+          <path d="M23 45V9h28l9 9v26Z" fill="var(--paper)" />
+          <path d="M51 9v9h9M30 22h13M30 29h21" />
+          <path d="m10 64 6-24q.8-3 3.5-3h50q3 0 2.2 3L66 63q-.8 3-3.5 3H13q-3 0-3-2z" fill="var(--folder)" />
+          <circle cx="57" cy="58" r="14" fill="var(--paper)" />
+          <path d="m50.8 58 4.6 4.5 8.3-9" stroke="var(--check)" stroke-width="3" />
+        </symbol>
+      </defs>
+    </svg>
+    <a href="#main" class="skip">Към съдържанието</a>
+    <header id="head">
+      <div class="wrap bar">
+        <a class="brand" href="#home" aria-label="Георги Юрист — начало">
+          <img src="/assets/mark.svg" width="41" height="41" alt="" />
+          <b>Георги</b>
+          <span>Юрист</span>
+        </a>
+        <nav id="nav" aria-label="Основна навигация">
+          <a href="#home" aria-current="location">Начало</a>
+          <a href="#services">Услуги</a>
+          <a href="#process">Как работя</a>
+          <a href="#faq">Въпроси</a>
+        </nav>
+        <div class="bar-actions">
+          <button id="theme-toggle" type="button" aria-label="Тъмна тема" aria-pressed="false" hidden>
+            <svg class="ico moon" aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M20.9 13A9 9 0 0 1 11 3.1a9 9 0 1 0 9.9 9.9Z" />
+            </svg>
+            <svg class="ico sun" aria-hidden="true" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="4" />
+              <path
+                d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"
+              />
+            </svg>
+          </button>
+          <a class="button contact-link" href="#contact" aria-label="Контакти">
+            <svg class="ico" aria-hidden="true"><use href="#mail" /></svg>
+            <span>Контакти</span>
+          </a>
+          <button id="burger" aria-controls="nav" aria-expanded="false" aria-label="Отворете менюто">
+            <span></span>
+            <span></span>
+            <span></span>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main id="main">
+      <section id="home" class="hero" aria-labelledby="headline">
+        <div class="wrap hero-grid">
+          <div class="intro">
+            <div class="eyebrow">За граждани и бизнеса</div>
+            <h1 id="headline">
+              Правни услуги
+              <br />
+              <span>
+                с личен
+                <span class="highlight">
+                  подход.
+                  <svg viewBox="0 0 300 20" fill="none" aria-hidden="true" preserveAspectRatio="none">
+                    <path
+                      d="M1 15C64 2 208-4 291 10Q301 11 293 14C223 8 97 8 5 19Q-2 19 1 15Z"
+                      fill="currentColor"
+                    />
+                  </svg>
+                </span>
+              </span>
+            </h1>
+            <p>
+              Казвам се Георги. Изготвям жалби и договори, както и документация и оферти за обществени поръчки.
+            </p>
+            <div class="hero-actions">
+              <button type="button" class="button primary" data-ask aria-haspopup="dialog">
+                <svg class="ico" aria-hidden="true"><use href="#write" /></svg>
+                Направете запитване
+              </button>
+              <a class="button outline" href="#services">Вижте услугите</a>
+            </div>
+          </div>
+          <div class="art">
+            <svg class="contours" aria-hidden="true" viewBox="0 0 760 640" fill="none" preserveAspectRatio="none">
+              <g stroke="currentColor" stroke-width="1">
+                <path id="curve" d="M0 671C60 461 268 642 491 302S694 35 815 81" />
+                <use href="#curve" y="14" />
+                <use href="#curve" y="28" />
+                <use href="#curve" y="42" />
+                <use href="#curve" y="56" />
+                <use href="#curve" y="70" />
+                <use href="#curve" y="84" />
+                <use href="#curve" y="98" />
+                <use href="#curve" y="112" />
+                <use href="#curve" y="126" />
+                <use href="#curve" y="140" />
+                <use href="#curve" y="154" />
+                <use href="#curve" y="168" />
+                <use href="#curve" y="182" />
+                <use href="#curve" y="196" />
+                <use href="#curve" y="210" />
+                <use href="#curve" y="224" />
+                <use href="#curve" y="238" />
+                <use href="#curve" y="252" />
+                <use href="#curve" y="266" />
+                <use href="#curve" y="280" />
+              </g>
+            </svg>
+            <div class="picture">
+              <img
+                class="portrait"
+                src="/assets/georgi.webp"
+                width="1536"
+                height="1024"
+                fetchpriority="high"
+                alt="Георги, юрист, с химикал и документи на бюрото си"
+              />
+            </div>
+            <svg class="stamp" aria-hidden="true" viewBox="0 0 144 144">
+              <defs>
+                <path id="stamp-top" d="M20 73a52 52 0 1 1 104 0" />
+                <path id="stamp-bottom" d="M13 71a59 59 0 0 0 118 0" />
+              </defs>
+              <circle cx="72" cy="72" r="71" fill="var(--paper)" />
+              <g stroke="currentColor" fill="none">
+                <circle cx="72" cy="72" r="64" opacity=".41" stroke-width=".8" />
+                <circle cx="72" cy="72" r="45" opacity=".33" stroke-width=".8" />
+              </g>
+              <g text-anchor="middle" fill="currentColor">
+                <text><textPath href="#stamp-top" startOffset="50%">ПРАВНИ УСЛУГИ</textPath></text>
+                <text><textPath href="#stamp-bottom" startOffset="50%">ГЕОРГИ · ЮРИСТ</textPath></text>
+              </g>
+              <g fill="#c39b54">
+                <path d="m17 67 4 5-4 5-4-5Z" />
+                <path d="m127 67 4 5-4 5-4-5Z" />
+              </g>
+              <g
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path
+                  d="M72 45v49M58 98h28M62 94h20M44 56q8 4 18 0t20 0 18 0M51 58l-12 23m12-23 11 23M93 58 82 81m11-23 12 23"
+                />
+                <path d="M39 81a12 11 0 0 0 23 0ZM82 81a12 11 0 0 0 23 0Z" fill="var(--illustration)" />
+                <circle cx="72" cy="54" r="4" fill="#f1d59d" />
+              </g>
+            </svg>
+          </div>
+        </div>
+      </section>
+      <section id="services" class="wrap services" aria-labelledby="service-title">
+        <h2 id="service-title">С какво мога да ви помогна?</h2>
+        <div class="service-list">
+          <button type="button" data-service="appeal" aria-haspopup="dialog">
+            <svg aria-hidden="true" class="drawing"><use href="#appeal" /></svg>
+            <strong>Жалби</strong>
+            <span>Жалби до административни органи при отказ или решение, което оспорвате.</span>
+            <span class="more">
+              Вижте пример
+              <svg class="ico" aria-hidden="true"><use href="#plus" /></svg>
+            </span>
+          </button>
+          <button type="button" data-service="contract" aria-haspopup="dialog">
+            <svg aria-hidden="true" class="drawing"><use href="#contract" /></svg>
+            <strong>Договори</strong>
+            <span>Договори с ясни условия за изпълнение, плащане и отговорност на всяка страна.</span>
+            <span class="more">
+              Вижте пример
+              <svg class="ico" aria-hidden="true"><use href="#plus" /></svg>
+            </span>
+          </button>
+          <button type="button" data-service="authority" aria-haspopup="dialog">
+            <svg aria-hidden="true" class="drawing"><use href="#institute" /></svg>
+            <strong>За възложители</strong>
+            <span>Документация за обявяване и провеждане на обществени поръчки.</span>
+            <span class="more">
+              Вижте пример
+              <svg class="ico" aria-hidden="true"><use href="#plus" /></svg>
+            </span>
+          </button>
+          <button type="button" data-service="bidder" aria-haspopup="dialog">
+            <svg aria-hidden="true" class="drawing"><use href="#offer" /></svg>
+            <strong>За участници</strong>
+            <span>Оферти за обществени поръчки и проверка на необходимите приложения.</span>
+            <span class="more">
+              Вижте пример
+              <svg class="ico" aria-hidden="true"><use href="#plus" /></svg>
+            </span>
+          </button>
+        </div>
+      </section>
+      <section id="process" class="process" aria-labelledby="process-title">
+        <div class="wrap process-grid">
+          <div class="process-copy">
+            <h2 id="process-title">Как работя</h2>
+            <ol class="steps">
+              <li>
+                <h3>Разказвате ми за случая</h3>
+                <p>
+                  Опишете с няколко изречения какъв документ ви трябва, с какви материали разполагате и дали имате
+                  краен срок.
+                </p>
+              </li>
+              <li>
+                <h3>Уточняваме цената и срока</h3>
+                <p>
+                  Преди да започна, договаряме кои документи ще подготвя, колко ще струват и кога ще ги получите.
+                </p>
+              </li>
+              <li>
+                <h3>Преглеждате проекта</h3>
+                <p>Получавате текста за преглед. Обсъждаме вашите бележки и уточняваме окончателния вариант.</p>
+              </li>
+            </ol>
+            <button type="button" class="button outline" data-ask aria-haspopup="dialog">
+              <svg class="ico" aria-hidden="true"><use href="#write" /></svg>
+              Опишете случая
+            </button>
+          </div>
+          <div class="desk">
+            <img src="/assets/documents.webp" alt="" width="1536" height="1024" loading="lazy" />
+          </div>
+        </div>
+      </section>
+      <section id="faq" class="wrap faq" aria-labelledby="questions-title">
+        <h2 id="questions-title">Често задавани въпроси</h2>
+        <div class="faqs">
+          <details name="question">
+            <summary>Какво да включа в първото запитване?</summary>
+            <p>
+              Опишете накратко задачата и срока. За жалба посочете институцията и кога сте получили отговора ѝ. За
+              обществена поръчка добавете линк или номер на процедурата. Пропуснете ЕГН и други чувствителни данни.
+            </p>
+          </details>
+          <details name="question">
+            <summary>Как се определя цената?</summary>
+            <p>
+              Цената зависи от вида и броя на документите, обема на материалите за преглед и срока. Уточняваме я
+              предварително за конкретната задача.
+            </p>
+          </details>
+          <details name="question">
+            <summary>Мога ли да възложа само част от офертата?</summary>
+            <p>
+              Да. Посочете какво вече сте подготвили и дали ви трябва съдействие за техническото предложение,
+              ценовото предложение или проверката на приложенията.
+            </p>
+          </details>
+          <details name="question">
+            <summary>Включено ли е представителство пред съд?</summary>
+            <p>
+              Услугата за жалби обхваща подготовка на проект до административен орган. Не предлагам процесуално
+              представителство пред съд.
+            </p>
+          </details>
+        </div>
+      </section>
+      <section id="contact" aria-labelledby="contact-title">
+        <div class="wrap contact">
+          <div>
+            <h2 id="contact-title">Свържете се с мен</h2>
+            <p>Посочете какъв документ ви е нужен и в какъв срок.</p>
+            <button type="button" class="button primary" data-ask aria-haspopup="dialog">
+              <svg class="ico" aria-hidden="true"><use href="#write" /></svg>
+              Направете запитване
+            </button>
+          </div>
+          <div class="samples">
+            <h3>Примерни контакти</h3>
+            <p>
+              <svg class="ico" aria-hidden="true"><use href="#mail" /></svg>
+              georgi@example.com
+            </p>
+            <p>
+              <svg class="ico" aria-hidden="true" viewBox="0 0 24 24">
+                <path
+                  d="M7.4 3.1a1.6 1.6 0 0 0-1.6-.7H4.4A2.4 2.4 0 0 0 2 5c.8 8.6 8.4 16.3 17 17a2.4 2.4 0 0 0 2.6-2.4v-1.4a1.6 1.6 0 0 0-.7-1.6l-4.3-2.4a1.6 1.6 0 0 0-1.9.4L13.1 16A13.2 13.2 0 0 1 8 10.9l1.4-1.6a1.6 1.6 0 0 0 .4-1.9Z"
+                />
+              </svg>
+              +359 88X XXX XXX
+            </p>
+          </div>
+        </div>
+      </section>
     </main>
+    <footer class="wrap">
+      <a class="brand" href="#home" aria-label="Георги Юрист — начало">
+        <img src="/assets/mark.svg" width="36" height="36" alt="" />
+        <b>Георги</b>
+        <span>Юрист</span>
+      </a>
+      <a href="#services">Услуги</a>
+      <a href="#process">Как работя</a>
+      <a href="#faq">Въпроси</a>
+      <a href="#contact">Контакти</a>
+    </footer>
+    <dialog id="detail" aria-labelledby="detail-title">
+      <div class="panel">
+        <button type="button" data-close class="close" aria-label="Затваряне">
+          <svg aria-hidden="true" class="ico"><use href="#close" /></svg>
+        </button>
+        <div class="panel-title">
+          <svg class="drawing" aria-hidden="true"><use id="detail-icon" href="#appeal" /></svg>
+          <h2 id="detail-title"></h2>
+        </div>
+        <h3>Примерно запитване</h3>
+        <blockquote id="case"></blockquote>
+        <h3>Какво получавате</h3>
+        <p id="result"></p>
+        <h3>Какво да подготвите</h3>
+        <p id="needed"></p>
+        <button type="button" id="about-request" class="button primary">
+          <svg class="ico" aria-hidden="true"><use href="#write" /></svg>
+          Запитване за услугата
+        </button>
+      </div>
+    </dialog>
+    <dialog id="draft" aria-labelledby="draft-title">
+      <div class="panel">
+        <button type="button" class="close" data-close aria-label="Затваряне">
+          <svg class="ico" aria-hidden="true"><use href="#close" /></svg>
+        </button>
+        <h2 id="draft-title">Вашето запитване</h2>
+        <p class="hint">Тук можете да подготвите и копирате текста си. Примерната форма не изпраща съобщения.</p>
+        <form id="request" method="dialog" novalidate autocomplete="off">
+          <label>
+            Услуга
+            <span class="select">
+              <select name="service" id="choice" required>
+                <option value="">Изберете услуга</option>
+              </select>
+            </span>
+          </label>
+          <label>
+            Кратко описание
+            <textarea
+              name="message"
+              rows="4"
+              id="message"
+              placeholder="Какъв документ ви трябва и с какво разполагате?"
+              required
+              maxlength="2000"
+            ></textarea>
+          </label>
+          <label>
+            Краен срок
+            <span class="optional">(по избор)</span>
+            <input id="deadline" name="date" type="date" />
+          </label>
+          <p id="form-error" role="alert" hidden></p>
+          <button class="button primary" type="submit">Преглед на запитването</button>
+        </form>
+        <div hidden id="review">
+          <label>
+            Текст на запитването
+            <textarea id="prepared" readonly rows="8"></textarea>
+          </label>
+          <div class="review-actions">
+            <button class="button primary" id="copy-btn" type="button">
+              <svg class="ico" aria-hidden="true"><use href="#copy" /></svg>
+              Копирайте текста
+            </button>
+            <button class="button outline" id="edit" type="button">Редактирайте</button>
+          </div>
+          <p id="copied" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+    </dialog>
   </body>
 </html>
