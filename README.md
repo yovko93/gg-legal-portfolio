@@ -2,7 +2,9 @@
 
 Bulgarian legal services portfolio for Georgi. [Plan.md](Plan.md) tracks the work from the approved design through launch.
 
-**M1 scope** · This checkout runs a temporary Bulgarian page and a Cloudflare Worker on the same origin. The [approved Variant 2 preview](https://georgi-legal-studio.honest-boar-7629.chatgpt.site) stays separate until the M2 design import. The form, abuse controls and real email delivery follow in M3–M5.
+**M2** · The approved Variant 2 runs with Vite, TypeScript and Cloudflare Workers. Visitors can browse four services, open an example and prepare, review or copy a local inquiry. Contact details are examples. Real sending is scheduled for M4–M5.
+
+The first visit uses the original light design. The moon/sun button switches the whole page, menu and dialogs. Only the theme choice is saved in local storage. With blocked storage, the switch works until reload. Inquiry drafts are held in memory per service and disappear on reload.
 
 ## Run locally
 
@@ -13,7 +15,7 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. The page checks the Worker in development and shows a short status in Bulgarian. Stop the server with Ctrl+C.
+Open the local URL printed by Vite. Check the Worker separately at `/api/health`. Stop the server with Ctrl+C.
 
 | Command | Purpose |
 | --- | --- |
@@ -21,22 +23,26 @@ Open the local URL printed by Vite. The page checks the Worker in development an
 | `npm run cf-typegen` | Regenerate local Worker declarations after editing the Wrangler config. |
 | `npm run typecheck` | Generate Worker types and check browser, Worker, test and tool code. |
 | `npm test` | Run Vitest tests inside the local Workers runtime. |
+| `npm run test:e2e` | Run Chromium tests for layouts, themes, navigation and local drafts. |
 | `npm run build` | Type-check and build the static client and Worker in `dist/`. |
 | `npm run preview` | Serve the last build locally. Run the build first. |
 
 ### Verify a change
 
+Install the Playwright browser once with `npx playwright install chromium`. The browser tests start an isolated Vite server on port 5188 by default.
+
 ```powershell
 npm test
+npm run test:e2e
 npm run build
 npm run preview
 ```
 
-Check the same paths in development and preview. Use only synthetic data.
+To test the built site, leave the preview running and set `$env:BASE_URL` to its local origin in another PowerShell window. Run `npm run test:e2e` there and clear the override with `Remove-Item Env:BASE_URL`. Use only synthetic data. To use an existing compatible Chromium binary, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to the full executable path.
 
-| Request | Expected result in M1 |
+| Request | Expected result in M2 |
 | --- | --- |
-| `GET /` | 200 and a temporary page in Bulgarian |
+| `GET /` | 200 and Variant 2 in Bulgarian |
 | `GET /api/health` | 200 with a JSON status and the configured mail mode |
 | `POST /api/inquiries` | 503 with `inquiries_unavailable`. The Worker does not read or store the message. |
 | `GET /api/missing` | 404 with JSON |
@@ -44,9 +50,10 @@ Check the same paths in development and preview. Use only synthetic data.
 
 ## Structure
 
-- [index.html](index.html) and [src/](src/) contain the browser entry point, styles and development status check.
+- [index.html](index.html) and [src/](src/) contain the semantic page, responsive styles, theme switch, service examples, navigation and inquiry dialogs.
+- [public/assets/](public/assets/) contains the two WebP images, logo, Manrope fonts and their [font license](public/assets/manrope-license.txt).
 - [worker/index.ts](worker/index.ts) handles the API and missing routes. Existing static files are served directly.
-- [tests/](tests/) exercises Worker responses. Playwright is installed for later browser tests. M1 does not require browser binaries.
+- [tests/](tests/) covers Worker responses. [e2e/](e2e/) covers the browser experience at 320, 375, 390, 430, 768, 1024 and 1440 CSS pixels.
 - [vite.config.ts](vite.config.ts) and [wrangler.jsonc](wrangler.jsonc) configure the build, static asset routing and Worker. The Cloudflare Vite plugin is pinned to 1.72.4 to use Wrangler configuration directly. Its v2 configuration format is different.
 - Separate TypeScript projects keep DOM types out of the Worker and Worker bindings out of the browser. Run `npm run cf-typegen` once if your editor is missing the generated `Env` type.
 
@@ -75,6 +82,8 @@ npm run preview
 Build again without `CLOUDFLARE_ENV` to restore local output. Vite uses simulated request metadata and local bindings. The Worker inspector is disabled to avoid probing host interfaces.
 
 ## Email and secrets
+
+This repository is public. The `private` flag in [package.json](package.json) prevents accidental publication to the npm registry. It does not control GitHub visibility.
 
 [.dev.vars.example](.dev.vars.example) documents proposed server settings for M4–M5. Keep real values in ignored local files or the appropriate Worker secret store. Browser variables prefixed with `VITE_` are public. Keep API keys, the destination mailbox and bot verification secrets on the server.
 
