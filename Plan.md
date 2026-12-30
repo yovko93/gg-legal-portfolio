@@ -1,0 +1,215 @@
+# GG Portfolio — Variant 2 implementation plan
+
+**Release goal** · A Bulgarian legal services portfolio that sends an inquiry to Georgi’s inbox and lets him reply directly to the visitor.
+
+**Design baseline** · [Approved Variant 2](https://georgi-legal-studio.honest-boar-7629.chatgpt.site) · Private preview · Commit `8a7d52756a2a00688f987dd1fa7b7c069390d7c0`
+
+**Status** · M1 is complete. The [private GitHub repository](https://github.com/yovko93/gg-legal-portfolio) uses `main` as its default branch. M2 will import the approved design. The inquiry endpoint returns HTTP 503 until the M4–M5 validation and email work is complete.
+
+## 1. Architecture decision
+
+Reuse the existing HTML, CSS, local Manrope fonts, WebP images and SVG illustrations. Convert the small interactive scripts to TypeScript. Deploy the site and a single server-side endpoint together under one domain.
+
+| Component | Choice | Responsibility |
+| --- | --- | --- |
+| Public site | Semantic HTML, CSS, TypeScript, Vite | Render the Bulgarian content immediately. Use JavaScript for navigation, dialogs and form state. |
+| Hosting and API | Cloudflare Workers with Static Assets | Serve files and handle `POST /api/inquiries` on the same origin. |
+| Email | `InquiryEmailService` with a Resend REST adapter | Deliver one plain-text notification to the configured mailbox and set the visitor as the reply address. |
+| Abuse prevention | Cloudflare Turnstile and Worker rate limiting | Verify submissions on the server and limit repeated attempts. |
+| Verification | Vitest, Workers test integration and Playwright | Test validation, email construction, provider errors, keyboard interaction and responsive layouts. |
+| Delivery | Private GitHub repository, GitHub Actions and Wrangler | Run checks on pull requests, test a preview and release a reviewed commit. |
+
+The initial site has four services, one form and no signed-in area. One repository and one deployment are sufficient. Keep the mailbox as the working record for v1. A separate .NET API, database, queue and admin interface would add maintenance without meeting an additional launch requirement. Revisit ASP.NET Core if an existing .NET host, client accounts or a case management workflow changes that calculation.
+
+### Operating assumptions
+
+- At low volume, the proposed hosting, bot checks and transactional sending can fit the free tiers. Budget separately for domain registration and renewal, a mailbox if needed, and CI usage beyond the account allowance.
+- Cloudflare lists free static asset requests and 100,000 Worker requests per day on Free. Turnstile has a free plan. Resend Free allows 100 emails per day and 3,000 per month across the account. Each successful inquiry uses one outgoing email. Check limits again at launch.
+- Resend is a proposed provider. Its Trust Center reports US storage and 30-day retention of email and log data on Free, including when using an EU sending region. Confirm that this is acceptable for the practice before taking live inquiries. If EU-only handling is required, review the entire processing chain and replace any incompatible providers before launch.
+- There is no durable application queue. A failed submission stays in the open page for correction or retry. A later bounce needs operational follow-up. If every inquiry must be recoverable independently of mail delivery, plan secured storage, retention and a retry worker before promising that guarantee.
+
+## 2. Delivery roadmap
+
+Estimates assume one developer, access to the approved source and existing artwork, and one language. The **21–32 engineering hours** exclude waiting for DNS changes, account provisioning, content approval and privacy review. Re-estimate if the provider or data-storage requirements change.
+
+| Milestone | Outcome | Hours | Depends on |
+| --- | --- | ---: | --- |
+| M1 | Project foundation and local development | 2–3 | Approved source |
+| M2 | Variant 2 reproduced and responsive | 3–4 | M1 |
+| M3 | Inquiry form with review and editing | 3–5 | M2 |
+| M4 | Validated API and abuse prevention | 3–5 | M1 and agreed field names |
+| M5 | Email service and real inbox verification | 3–5 | M3, M4 and approved test infrastructure |
+| M6 | Final copy, privacy and search visibility | 2–3 | M2 and owner inputs |
+| M7 | Automated tests and release checks | 3–4 | M3–M6 |
+| M8 | Production deployment and support | 2–3 | M7 and launch approval |
+
+Start the domain, mailbox and provider review alongside M1. Agree on the request contract before splitting work between M3 and M4. Write each feature’s tests alongside it. M7 brings them together.
+
+### M1 — Project foundation
+
+- [x] **M1.1** Create a private repository named `gg-legal-portfolio`. Use short feature branches with pull requests to `main`. Keep the approved prototype unchanged.
+- [x] **M1.2** Create a Vite vanilla TypeScript project. Pin a supported Node.js LTS version, commit the npm lockfile and enable strict type checking. Keep browser types separate from Worker bindings.
+- [x] **M1.3** Add the Cloudflare Vite plugin. Set the Worker entry to `worker/index.ts` and route `/api/*` to the Worker first. Return a real 404 for unknown paths.
+- [x] **M1.4** Define local, staging and production settings. Ignore `.dev.vars`, secrets, generated output and test artifacts. Commit an example file with dummy values only.
+- [x] **M1.5** Add a README with setup commands, a short AGENTS.md covering secrets and test boundaries, and this plan as `Plan.md`. Provide scripts for development, type checks, tests, build and preview.
+
+**Acceptance** · From a clean checkout, `npm ci`, `npm run dev` and `npm run build` work using simulated mail. No live credentials are needed.
+
+#### Running the project
+
+Use the [README](README.md#run-locally) from a fresh checkout. The repository already contains the Vite and Worker configuration. The commands below run the tests and preview the build without sending email.
+
+```powershell
+npm ci
+npm test
+npm run build
+npm run preview
+```
+
+| Proposed location | Contents |
+| --- | --- |
+| `index.html`, `privacy/index.html` | Portfolio and privacy notice. Configure the build to emit both pages. |
+| `public/assets/` | Portrait, desk photo, logo, fonts and font license |
+| `src/` | Page styles, navigation, service dialogs, inquiry form and review state |
+| `shared/inquiry.ts` | Stable service identifiers, Bulgarian labels, field limits and validation |
+| `worker/index.ts`, `worker/inquiries.ts` | Route, request checks, response mapping and orchestrating a send |
+| `worker/email/`, `worker/abuse/` | Notification builder, Resend adapter, test double, Turnstile and rate limiting |
+| `tests/`, `.github/workflows/` | Unit, integration and browser tests, CI and release workflows |
+| `vite.config.ts`, `wrangler.jsonc` | Build, routes, bindings and environment configuration |
+
+### M2 — Preserve Variant 2
+
+- [ ] **M2.1** Import the prototype’s `dist/index.html`, `dist/style.css`, `dist/app.js` and `dist/assets/` as editable source. Exclude prior hosting identifiers, Git metadata and deployment archives.
+- [ ] **M2.2** Keep the mint background, gold underline, arched portrait, scales emblem, four illustrated services and “Как работя” photo. Preserve the Bulgarian type forms.
+- [ ] **M2.3** Preserve section links, active navigation, mobile menu, FAQ and service examples. Use stable IDs instead of array positions for service selection.
+- [ ] **M2.4** Test the layout at 320, 375, 390, 430, 768, 1024 and 1440 CSS pixels. Check keyboard navigation, focus restoration after dialogs, zoom, reduced motion and readable errors.
+
+**Acceptance** · The approved desktop and mobile layouts remain recognisable. No text or control is clipped. Each service opens its own example and selects the corresponding inquiry type.
+
+### M3 — Visitor inquiry flow
+
+- [ ] **M3.1** Keep “Направете запитване” and all service-specific entry points. Add a required reply email and an optional name. Show field errors in Bulgarian.
+- [ ] **M3.2** Keep “Преглед на запитването” as a local preview. Display the exact service, name, address, description and deadline before sending. Include “Редактирайте”, “Копирайте текста” and one explicit “Изпрати запитването” action.
+- [ ] **M3.3** Keep drafts in page memory only. Isolate them per service. When changing services, restore that service’s draft or start empty. Returning to the original service restores its text and date.
+- [ ] **M3.4** Show “Изпращане…” while waiting. Block repeated submits and edits during the request. Announce results to assistive technology. Clear only the accepted draft.
+- [ ] **M3.5** Keep the draft and provide retry and direct contact options on failure. If scripts or bot verification cannot load, the public email and phone should remain reachable in the HTML.
+
+**Acceptance** · Opening, previewing, copying, editing or closing a draft sends zero emails. A single explicit send starts one request. A failed request retains the text and deadline.
+
+#### Request contract
+
+Send JSON over HTTPS to `POST /api/inquiries`. Never place form values in URLs. Field limits below are project defaults.
+
+| Field | Required | Rule |
+| --- | --- | --- |
+| `service` | Yes | `appeal` → Жалби, `contract` → Договори, `authority` → За възложители, `bidder` → За участници |
+| `email` | Yes | One trimmed reply address, up to 254 characters. Reject header line breaks and multiple recipients. |
+| `name` | No | Up to 100 characters. Accept Bulgarian names. |
+| `message` | Yes | 1–2,000 characters after trimming. Preserve internal line breaks. |
+| `deadline` | No | Valid calendar date in `YYYY-MM-DD` format, today or later in `Europe/Sofia`. Omit if empty. |
+| `submissionId` | Yes | Random UUID, reused for an unchanged retry. Generate a new one after a material edit or new inquiry. |
+| `turnstileToken` | Yes | Fresh token for the current attempt. Exclude it from email content and logs. |
+
+### M4 — Inquiry API and protection
+
+- [ ] **M4.1** Allow POST with JSON from the expected origin. Enforce a 32 KiB request limit, including streamed bodies. Validate the schema again in the Worker. Reject unknown mail headers, recipients and attachments.
+- [ ] **M4.2** Start with a configurable limit of five attempts per minute per source IP for this endpoint. Use trusted edge metadata and keep raw IPs out of application logs. Treat this limit as approximate per Cloudflare location.
+- [ ] **M4.3** Request a Turnstile token at final submission. Verify it through Siteverify in the Worker and check the expected hostname and action. On expiry or failure, obtain a fresh token before another attempt.
+- [ ] **M4.4** Call the email service only after the checks pass. Use bounded timeouts. Respond with JSON, `Cache-Control: no-store`, a safe status code and an opaque reference. Exclude provider error details.
+- [ ] **M4.5** Log only the reference, outcome, duration and, if useful for support, provider message ID. Disable request body logging and prevent monitoring tools from collecting form contents.
+
+| Response | Visitor experience |
+| --- | --- |
+| `202` after provider acceptance | “Запитването е прието за изпращане.” Show a reference. |
+| `400`, `413`, `415`, `422` | Correct invalid input or show a safe request error. No email. |
+| `403` | Explain that verification failed and refresh the challenge when appropriate. |
+| `429` from local throttling | Ask the visitor to wait and respect `Retry-After`. |
+| `503` or timeout | Explain that sending could not be confirmed. Preserve the draft, offer retry and show direct contacts. |
+
+**Acceptance** · Invalid input, a failed bot check or a throttled request makes zero provider calls. No credential appears in client assets or logs.
+
+### M5 — Inquiry email service
+
+**Launch requirement** · When a valid inquiry is submitted, send one notification to Georgi’s designated mailbox. A normal Reply in his mail client should address the visitor. A visitor confirmation email is outside v1.
+
+- [ ] **M5.1** Define `InquiryEmailService.send(inquiry)` and implement a fake for local development and CI. The production adapter calls the provider’s HTTPS API from the Worker.
+- [ ] **M5.2** Configure a verified sending subdomain. Publish the exact SPF, DKIM and return-path records supplied by the provider. Review DMARC alignment and preserve the existing incoming mailbox’s MX records.
+- [ ] **M5.3** Use a sending-only key scoped to the domain. Store `RESEND_API_KEY` and `TURNSTILE_SECRET_KEY` as Worker secrets. Set `MAIL_FROM`, `INQUIRY_TO` and `ALLOWED_ORIGIN` on the server per environment. Only the public Turnstile site key belongs in the client.
+- [ ] **M5.4** Build the subject from an allowlisted Bulgarian service label and a short reference. Use plain text, keep the reply address separate from the sender and disable open/click tracking.
+- [ ] **M5.5** Send `Idempotency-Key: inquiry/<submissionId>`. Reuse the same email payload and key on uncertain retries within Resend’s 24-hour window. A fresh verification token must never change that payload. Do not retry blindly after the window.
+- [ ] **M5.6** Await provider acceptance and a valid message ID before returning success. Map timeouts, quota exhaustion and provider failures to safe errors. Check the provider’s event history for delivery, suppression and bounces.
+- [ ] **M5.7** Send a synthetic inquiry to an approved staging inbox. Check actual receipt, Bulgarian text, date, spam placement, sender authentication and the Reply recipient. Keep real customer information out of testing.
+
+#### Example notification
+
+All addresses are illustrative. The server controls the first two fields. The visitor supplies the reply address.
+
+```text
+From: Георги | Уебсайт <forms@notify.example.com>
+To: office@example.com
+Reply-To: visitor@example.org
+Subject: Ново запитване — Договори · 73A1F209
+
+Име: Мария
+Имейл: visitor@example.org
+Услуга: Изготвяне на договор
+Желан срок: 15.02.2027 г.
+
+Нужен ми е договор за изработка на сайт с плащане на три етапа.
+```
+
+**Acceptance** · The staging inbox receives one correct email. A double-click and a simulated lost response followed by an unchanged retry do not create a second message. Provider acceptance, delivery to a mail server and inbox placement are separate checks.
+
+### M6 — Content, privacy and SEO
+
+- [ ] **M6.1** Confirm Georgi’s public name, professional designation, service descriptions, portrait, phone and email. Replace all sample content before public launch. Check `mailto:` and `tel:` links.
+- [ ] **M6.2** Put this warning beside the message field. “Опишете случая накратко. Не изпращайте ЕГН, номера на лични документи, здравни данни или поверителни материали.” Keep file uploads disabled.
+- [ ] **M6.3** Have the practice review the Bulgarian privacy notice and provider terms. Document who handles inquiries, purpose, legal basis, recipients, transfers, retention, rights and a contact for requests. Include mailbox deletion and access controls.
+- [ ] **M6.4** Link the privacy notice beside the final send control and in the footer. Ensure it opens without losing a draft. Keep advertising and analytics out of the first release.
+- [ ] **M6.5** Set `lang="bg"`, titles, descriptions, canonical URLs, sharing metadata, sitemap, robots rules, favicon and a useful 404 page. Use only confirmed business facts. Keep staging access restricted and excluded from indexing.
+
+**Acceptance** · The owner has reviewed the copy and data handling. Production contains no example contacts or demo-only instructions. Public contact options work without JavaScript.
+
+### M7 — Testing and release checks
+
+- [ ] **M7.1** Unit-test all four service mappings, empty messages, Bulgarian characters, 2,000/2,001 character boundaries, malformed emails, impossible dates and midnight in Sofia.
+- [ ] **M7.2** Test the Worker with simulated Siteverify and mail responses. Cover rejection, expiry, throttling, quota exhaustion, delayed replies, connectivity loss, idempotency and redaction.
+- [ ] **M7.3** Run Playwright flows for navigation, each service, draft isolation, edit, copy, send, retry, keyboard focus and the mobile menu. Use synthetic data and fake email in CI.
+- [ ] **M7.4** Compare desktop and mobile screenshots against Variant 2. Verify visible focus and contrast. Test on a phone and in a second browser engine before release.
+- [ ] **M7.5** Require a clean install, type check, tests and production build for pull requests. Check asset paths, both HTML pages, security headers and the Turnstile content security policy in staging.
+
+**Acceptance** · All critical checks pass. PRs cannot send real mail. The staging inbox test is recorded separately from automated tests, with no private message content in CI artifacts.
+
+### M8 — Production launch and support
+
+- [ ] **M8.1** Configure a separate production deployment, custom domain, HTTPS and one canonical hostname. Keep staging keys and mailboxes separate. Restrict CI credentials to their required deployment scope.
+- [ ] **M8.2** Release the tested commit after owner approval. Confirm that the public URL works signed out and that links, assets, privacy notice and form load on mobile and desktop.
+- [ ] **M8.3** Run an approved production smoke test with synthetic text. Confirm receipt in Georgi’s inbox and check the Reply target. Record the deployment version, time and result.
+- [ ] **M8.4** Assign an owner to review quota usage and bounces. Alert on repeated provider errors and check a known test submission after DNS, email or form changes.
+- [ ] **M8.5** Document rollback to the last working version. Provide a contact-only fallback that disables the send endpoint and displays the direct email and phone during an outage.
+
+**Release gate** · Georgi can receive and answer a real test inquiry. Failures never produce a false confirmation. The original Variant 2 preview remains available for comparison.
+
+## 3. Inputs and decisions
+
+| Needed | Responsible party | Timing |
+| --- | --- | --- |
+| Chosen domain and access to DNS | Owner or domain administrator | Begin in M1, required for M5 |
+| Approved test recipient and actual destination mailbox | Georgi | Before any live mail test |
+| Public email, phone, title and final text | Georgi | M6 |
+| Data location, retention, privacy notice and provider acceptance | Practice owner | Before handling live inquiries |
+| Release approval and mailbox monitoring contact | Practice owner | M8 |
+
+The first review should show the approved design running from the new repository with all four service examples intact. The second review should demonstrate a complete send and reply through the staging inbox.
+
+## 4. Technical references
+
+Checked on 30 December 2026. Recheck provider terms, quotas and documentation before launch.
+
+- [Vite project setup](https://vite.dev/guide/) and [Cloudflare Vite integration](https://developers.cloudflare.com/workers/vite-plugin/get-started/)
+- [Static asset routing](https://developers.cloudflare.com/workers/static-assets/binding/), [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) and [Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
+- [Turnstile verification](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/), [Turnstile plans](https://developers.cloudflare.com/turnstile/plans/) and [rate limits](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/)
+- [Resend sending API](https://resend.com/docs/api-reference/emails/send-email), [domain configuration](https://resend.com/docs/guides/dns/cloudflare) and [account quotas](https://resend.com/docs/knowledge-base/account-quotas-and-limits)
+- [Resend retry keys](https://resend.com/docs/dashboard/emails/idempotency-keys), [delivery events](https://resend.com/docs/webhooks/event-types) and [data storage and retention](https://trust.resend.com/faq)
+- [Workers testing](https://developers.cloudflare.com/workers/testing/vitest-integration/) and [GitHub Actions deployment](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/)
+- [European Commission guidance on data minimisation and retention](https://commission.europa.eu/law/law-topic/data-protection/information-business-and-organisations/principles-gdpr_en) and [information for individuals](https://commission.europa.eu/law/law-topic/data-protection/information-individuals_en)

@@ -1,0 +1,7 @@
+# Optional reference for M4–M5. M1 runs with no .dev.vars file.
+# All values below are placeholders. Keep real credentials out of Git.
+ALLOWED_ORIGIN="http://localhost:5173"
+MAIL_FROM="forms@notify.example.com"
+INQUIRY_TO="office@example.com"
+RESEND_API_KEY="dummy-not-a-key"
+TURNSTILE_SECRET_KEY="dummy-not-a-key"

@@ -1,0 +1,31 @@
+:root {
+  font: 100%/1.6 system-ui, sans-serif;
+  color: #142e36;
+  background: #eff8f5;
+}
+body {
+  margin: 0;
+  display: grid;
+  min-height: 100svh;
+  place-items: center;
+}
+main { width: min(86%, 44rem); }
+.brand { font-weight: 650; color: #086c5d; }
+.brand::before {
+  content: "";
+  display: inline-block;
+  vertical-align: middle;
+  width: 2rem;
+  height: 2px;
+  margin-right: 1rem;
+  background: #bf914f;
+}
+h1 {
+  margin: .4em 0;
+  font-size: clamp(2rem, 7vw, 4.5rem);
+  line-height: 1.12;
+  letter-spacing: -.045em;
+}
+h1 span { color: #086c5d; }
+p { font-size: 1.125rem; }
+output { color: #40565a; }

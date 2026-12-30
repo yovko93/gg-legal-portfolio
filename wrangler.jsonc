@@ -1,0 +1,30 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "gg-legal-portfolio-local",
+  "main": "./worker/index.ts",
+  "compatibility_date": "2026-12-17",
+  "assets": {
+    "run_worker_first": ["/api/*"],
+    "not_found_handling": "none"
+  },
+  "vars": {
+    "APP_ENV": "local",
+    "MAIL_MODE": "simulated"
+  },
+  "env": {
+    "staging": {
+      "name": "gg-legal-portfolio-staging",
+      "vars": {
+        "APP_ENV": "staging",
+        "MAIL_MODE": "disabled"
+      }
+    },
+    "production": {
+      "name": "gg-legal-portfolio",
+      "vars": {
+        "APP_ENV": "production",
+        "MAIL_MODE": "disabled"
+      }
+    }
+  }
+}
