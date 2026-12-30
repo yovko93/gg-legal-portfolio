@@ -149,6 +149,12 @@ select {
   outline: 3px solid var(--focus);
   outline-offset: 5px;
 }
+/* Allow editable names, long addresses and copy to wrap inside narrow columns. */
+.brand,
+main,
+dialog {
+  overflow-wrap: anywhere;
+}
 h1,
 h2,
 h3,
@@ -916,9 +922,6 @@ textarea::placeholder {
   color: var(--body);
   opacity: 0.88;
 }
-.panel-title h2 {
-  overflow-wrap: anywhere;
-}
 .panel-title {
   padding-right: 8px;
 }
@@ -1442,6 +1445,15 @@ select {
     margin-top: 4px;
   }
 }
+@media (max-width: 640px) {
+  .bar .brand.extended span {
+    display: none;
+  }
+  .bar .brand.extended b {
+    font-size: 1.1rem;
+    margin-right: 6px;
+  }
+}
 @media (max-width: 490px) {
   .bar .brand span {
     display: none;
@@ -1510,6 +1522,15 @@ select {
   }
   footer {
     column-gap: 15px;
+  }
+}
+@media (max-width: 450px) {
+  .bar:has(.brand.extended) .contact-link span {
+    display: none;
+  }
+  .bar:has(.brand.extended) .contact-link {
+    width: 39px;
+    padding: 0;
   }
 }
 @media (max-width: 365px) {
