@@ -357,17 +357,49 @@ footer a:hover {
   flex: none;
   width: 42px;
   height: 42px;
-  border-radius: 50%;
-  background: var(--mist);
-  color: var(--teal);
-  transition: background 0.2s;
+  border-radius: 12px;
+  color: #dcdee2;
+  transition: color 0.3s;
 }
-#theme-toggle:hover {
-  background: var(--close-hover);
+#theme-toggle .theme-sun {
+  color: #303338;
+  transition: color 0.3s;
 }
-[data-theme="light"] .sun,
-[data-theme="dark"] .moon {
-  display: none;
+#theme-toggle .theme-thumb {
+  transition: transform 0.36s cubic-bezier(0.65, 0, 0.35, 1);
+}
+#theme-toggle .theme-rays,
+#theme-toggle .theme-shadow {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.3s ease-in-out;
+}
+#theme-toggle .theme-shadow {
+  transform: scale(0);
+}
+#theme-toggle[aria-pressed="true"] {
+  color: #383c42;
+}
+#theme-toggle[aria-pressed="true"] .theme-sun {
+  color: #d7d9de;
+}
+#theme-toggle[aria-pressed="true"] .theme-thumb {
+  transform: translateX(20px);
+}
+#theme-toggle[aria-pressed="true"] .theme-rays {
+  transform: rotate(45deg) scale(0);
+}
+#theme-toggle[aria-pressed="true"] .theme-shadow {
+  transform: scale(1);
+}
+@media (forced-colors: active) {
+  #theme-toggle svg {
+    forced-color-adjust: none;
+    color: ButtonText;
+  }
+  #theme-toggle[aria-pressed] .theme-sun {
+    color: ButtonFace;
+  }
 }
 [data-theme="dark"] .brand img {
   filter: brightness(0) saturate(100%) invert(83%) sepia(24%) saturate(615%) hue-rotate(114deg);
