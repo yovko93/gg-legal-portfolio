@@ -2,9 +2,41 @@
 
 Bulgarian legal services portfolio for Georgi. [Plan.md](Plan.md) tracks the work from the approved design through launch.
 
-**M2** · The approved Variant 2 runs with Vite, TypeScript and Cloudflare Workers. Visitors can browse four services, open an example and prepare, review or copy a local inquiry. Contact details are examples. Real sending is scheduled for M4–M5.
+**M2.1** · The approved Variant 2 runs with Vite, TypeScript and Cloudflare Workers. Visitors can browse four services, open an example and prepare, review or copy a local inquiry. Contact details are examples. Real sending is scheduled for M4–M5.
 
 The first visit uses the original light design. The moon/sun button switches the whole page, menu and dialogs. Only the theme choice is saved in local storage. With blocked storage, the switch works until reload. Inquiry drafts are held in memory per service and disappear on reload.
+
+## Edit website content
+
+Edit [appsettings.json](appsettings.json) in the repository root. You can use the GitHub file editor on a feature branch or a local editor. Save UTF-8 JSON with double quotes, no comments and no trailing commas. Use plain text. The page escapes HTML characters.
+
+| Setting | What changes |
+| --- | --- |
+| `profile.name`, `profile.profession` | Header, footer, portrait description and seal. The name also appears in the draft greeting. |
+| `hero` | Intro, both headline lines and button labels. The last word of `highlightedTitle` gets the gold underline. `inquiryLabel` also labels the contact button. |
+| `services.items` | Each card and its example. Keep the four IDs `appeal`, `contract`, `authority` and `bidder`. Edit `name` and `summary` for the card, `question`, `result` and `materials` for the example, `tip` for the input hint and `description` for the draft. |
+| `process` | “Как работя” heading, navigation label, steps and button. Add, remove or move whole objects in `steps`. Keep at least one step. |
+| `faq` | Heading, questions, answers, display order and visibility. |
+| `contact` | Section heading, description, contact block title, email and phone. A numeric phone creates a call link. The masked sample stays plain text. |
+| `seo` | Browser title and meta description. |
+
+In `hero.description`, `seo.title` and `seo.description`, use `{name}`, `{profession}` or `{professionLower}` to reuse profile values. The last placeholder uses lowercase. You can also write out those fields in full. Keep brand and navigation labels short for small screens.
+
+To add a question, insert another object in `faq.items`. Separate adjacent objects with a comma.
+
+```json
+{
+  "question": "Какво да приложа?",
+  "answer": "Опишете с какви документи разполагате.",
+  "enabled": true
+}
+```
+
+Move the object to change its position, delete it to remove the question or set its `enabled` to `false` to hide it. Set `faq.enabled` to `false` to hide the whole section. The section and both navigation links disappear when there are no active questions.
+
+**All settings are public**, including disabled questions in Git history. Keep credentials, private correspondence and the actual inquiry routing settings out of this file. Changing `contact.email` changes the public link only. The Worker will use `INQUIRY_TO` for delivery.
+
+Run `npm run check:content` after installing dependencies to locate invalid fields. Preview changes with `npm run dev` and check both themes. Submit the edit through a pull request. Vite generates the HTML during the build, so the hosted page changes after the updated build is deployed. Automated deployment is still planned.
 
 ## Run locally
 
@@ -20,9 +52,10 @@ Open the local URL printed by Vite. Check the Worker separately at `/api/health`
 | Command | Purpose |
 | --- | --- |
 | `npm run dev` | Run the page and Worker together with local bindings. |
+| `npm run check:content` | Check JSON syntax, fields, contact formats, service IDs and placeholders. |
 | `npm run cf-typegen` | Regenerate local Worker declarations after editing the Wrangler config. |
 | `npm run typecheck` | Generate Worker types and check browser, Worker, test and tool code. |
-| `npm test` | Run Vitest tests inside the local Workers runtime. |
+| `npm test` | Run content tests in Node and Worker tests in the local Workers runtime. |
 | `npm run test:e2e` | Run Chromium tests for layouts, themes, navigation and local drafts. |
 | `npm run build` | Type-check and build the static client and Worker in `dist/`. |
 | `npm run preview` | Serve the last build locally. Run the build first. |
@@ -40,7 +73,7 @@ npm run preview
 
 To test the built site, leave the preview running and set `$env:BASE_URL` to its local origin in another PowerShell window. Run `npm run test:e2e` there and clear the override with `Remove-Item Env:BASE_URL`. Use only synthetic data. To use an existing compatible Chromium binary, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to the full executable path.
 
-| Request | Expected result in M2 |
+| Request | Expected result in M2.1 |
 | --- | --- |
 | `GET /` | 200 and Variant 2 in Bulgarian |
 | `GET /api/health` | 200 with a JSON status and the configured mail mode |
@@ -50,7 +83,8 @@ To test the built site, leave the preview running and set `$env:BASE_URL` to its
 
 ## Structure
 
-- [index.html](index.html) and [src/](src/) contain the semantic page, responsive styles, theme switch, service examples, navigation and inquiry dialogs.
+- [appsettings.json](appsettings.json) supplies public content. [build/](build/) contains the Zod schema, HTML renderer and content tests.
+- [index.html](index.html) and [src/](src/) contain the page template, responsive styles, theme switch, navigation, service IDs and inquiry dialogs.
 - [public/assets/](public/assets/) contains the two WebP images, logo, Manrope fonts and their [font license](public/assets/manrope-license.txt).
 - [worker/index.ts](worker/index.ts) handles the API and missing routes. Existing static files are served directly.
 - [tests/](tests/) covers Worker responses. [e2e/](e2e/) covers the browser experience at 320, 375, 390, 430, 768, 1024 and 1440 CSS pixels.

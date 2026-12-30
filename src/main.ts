@@ -1,5 +1,8 @@
 import { initTheme } from "./theme";
-import { isService, services, type ServiceId } from "./services";
+import { isService, serviceIcons, serviceIds, type ServiceId } from "./services";
+import { profile, services as catalog } from "../appsettings.json";
+
+const services = catalog.items;
 
 function byId<T extends Element = HTMLElement>(id: string): T {
   const element = document.querySelector<T>("#" + id);
@@ -86,8 +89,8 @@ const review = byId("review");
 const output = byId<HTMLTextAreaElement>("prepared");
 const note = byId("copied");
 const defaultTip = message.placeholder;
-for (const [id, service] of Object.entries(services)) {
-  choice.add(new Option(service.name, id));
+for (const id of serviceIds) {
+  choice.add(new Option(services[id].name, id));
 }
 
 for (const dialog of [detail, draft]) {
@@ -170,7 +173,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-service
   if (!isService(id)) continue;
   button.addEventListener("click", () => {
     const example = services[id];
-    byId<SVGUseElement>("detail-icon").setAttribute("href", "#" + example.icon);
+    byId<SVGUseElement>("detail-icon").setAttribute("href", "#" + serviceIcons[id]);
     byId("detail-title").textContent = example.name;
     byId("case").textContent = "„" + example.question + "“";
     byId("result").textContent = example.result;
@@ -200,7 +203,7 @@ form.addEventListener("submit", (event) => {
     ? "Желан срок за подготовка — " + deadline.value.split("-").reverse().join(".") + " г."
     : "";
   output.value = [
-    "Здравейте, Георги,",
+    "Здравейте, " + profile.name + ",",
     "Интересувам се от услугата „" + services[choice.value].description + "“.",
     message.value.trim(),
     when,

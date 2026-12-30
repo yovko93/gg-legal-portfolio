@@ -4,11 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#f6fbf9" />
-    <meta
-      name="description"
-      content="Георги, юрист. Изготвяне на жалби до административни органи, договори, документация и оферти за обществени поръчки за възложители и участници."
-    />
-    <title>Георги | Юрист — Правни услуги за граждани и бизнеса</title>
+    <meta name="description" content="{{seoDescription}}" />
+    <title>{{seoTitle}}</title>
     <link rel="icon" href="/assets/mark.svg" type="image/svg+xml" />
     <link rel="preload" as="font" type="font/woff" crossorigin href="/assets/manrope-700Bold.woff" />
     <link rel="preload" as="font" type="font/woff" crossorigin href="/assets/manrope-400Regular.woff" />
@@ -86,16 +83,16 @@
     <a href="#main" class="skip">Към съдържанието</a>
     <header id="head">
       <div class="wrap bar">
-        <a class="brand" href="#home" aria-label="Георги Юрист — начало">
+        <a class="brand{{brandModifier}}" href="#home" aria-label="{{name}} {{profession}} — начало">
           <img src="/assets/mark.svg" width="41" height="41" alt="" />
-          <b>Георги</b>
-          <span>Юрист</span>
+          <b>{{name}}</b>
+          <span>{{profession}}</span>
         </a>
         <nav id="nav" aria-label="Основна навигация">
           <a href="#home" aria-current="location">Начало</a>
           <a href="#services">Услуги</a>
-          <a href="#process">Как работя</a>
-          <a href="#faq">Въпроси</a>
+          <a href="#process">{{processTitle}}</a>
+          {{faqLink}}
         </nav>
         <div class="bar-actions">
           <button id="theme-toggle" type="button" aria-label="Тъмна тема" aria-pressed="false" hidden>
@@ -132,14 +129,14 @@
       <section id="home" class="hero" aria-labelledby="headline">
         <div class="wrap hero-grid">
           <div class="intro">
-            <div class="eyebrow">За граждани и бизнеса</div>
+            <div class="eyebrow">{{heroSubtitle}}</div>
             <h1 id="headline">
-              Правни услуги
+              {{heroTitle}}
               <br />
               <span>
-                с личен
+                {{highlightStart}}
                 <span class="highlight">
-                  подход.
+                  {{highlightEnd}}
                   <svg viewBox="0 0 300 20" fill="none" aria-hidden="true" preserveAspectRatio="none">
                     <path
                       d="M1 15C64 2 208-4 291 10Q301 11 293 14C223 8 97 8 5 19Q-2 19 1 15Z"
@@ -149,15 +146,13 @@
                 </span>
               </span>
             </h1>
-            <p>
-              Казвам се Георги. Изготвям жалби и договори, както и документация и оферти за обществени поръчки.
-            </p>
+            <p>{{heroDescription}}</p>
             <div class="hero-actions">
               <button type="button" class="button primary" data-ask aria-haspopup="dialog">
                 <svg class="ico" aria-hidden="true"><use href="#write" /></svg>
-                Направете запитване
+                {{inquiryLabel}}
               </button>
-              <a class="button outline" href="#services">Вижте услугите</a>
+              <a class="button outline" href="#services">{{servicesLabel}}</a>
             </div>
           </div>
           <div class="art">
@@ -193,7 +188,7 @@
                 width="1536"
                 height="1024"
                 fetchpriority="high"
-                alt="Георги, юрист, с химикал и документи на бюрото си"
+                alt="{{name}}, {{professionLower}}, с химикал и документи на бюрото си"
               />
             </div>
             <svg class="stamp" aria-hidden="true" viewBox="0 0 144 144">
@@ -207,8 +202,8 @@
                 <circle cx="72" cy="72" r="45" opacity=".33" stroke-width=".8" />
               </g>
               <g text-anchor="middle" fill="currentColor">
-                <text><textPath href="#stamp-top" startOffset="50%">ПРАВНИ УСЛУГИ</textPath></text>
-                <text><textPath href="#stamp-bottom" startOffset="50%">ГЕОРГИ · ЮРИСТ</textPath></text>
+                {{stampTitle}}
+                {{stampProfile}}
               </g>
               <g fill="#c39b54">
                 <path d="m17 67 4 5-4 5-4-5Z" />
@@ -232,72 +227,17 @@
         </div>
       </section>
       <section id="services" class="wrap services" aria-labelledby="service-title">
-        <h2 id="service-title">С какво мога да ви помогна?</h2>
-        <div class="service-list">
-          <button type="button" data-service="appeal" aria-haspopup="dialog">
-            <svg aria-hidden="true" class="drawing"><use href="#appeal" /></svg>
-            <strong>Жалби</strong>
-            <span>Жалби до административни органи при отказ или решение, което оспорвате.</span>
-            <span class="more">
-              Вижте пример
-              <svg class="ico" aria-hidden="true"><use href="#plus" /></svg>
-            </span>
-          </button>
-          <button type="button" data-service="contract" aria-haspopup="dialog">
-            <svg aria-hidden="true" class="drawing"><use href="#contract" /></svg>
-            <strong>Договори</strong>
-            <span>Договори с ясни условия за изпълнение, плащане и отговорност на всяка страна.</span>
-            <span class="more">
-              Вижте пример
-              <svg class="ico" aria-hidden="true"><use href="#plus" /></svg>
-            </span>
-          </button>
-          <button type="button" data-service="authority" aria-haspopup="dialog">
-            <svg aria-hidden="true" class="drawing"><use href="#institute" /></svg>
-            <strong>За възложители</strong>
-            <span>Документация за обявяване и провеждане на обществени поръчки.</span>
-            <span class="more">
-              Вижте пример
-              <svg class="ico" aria-hidden="true"><use href="#plus" /></svg>
-            </span>
-          </button>
-          <button type="button" data-service="bidder" aria-haspopup="dialog">
-            <svg aria-hidden="true" class="drawing"><use href="#offer" /></svg>
-            <strong>За участници</strong>
-            <span>Оферти за обществени поръчки и проверка на необходимите приложения.</span>
-            <span class="more">
-              Вижте пример
-              <svg class="ico" aria-hidden="true"><use href="#plus" /></svg>
-            </span>
-          </button>
-        </div>
+        <h2 id="service-title">{{servicesTitle}}</h2>
+        <div class="service-list">{{serviceCards}}</div>
       </section>
       <section id="process" class="process" aria-labelledby="process-title">
         <div class="wrap process-grid">
           <div class="process-copy">
-            <h2 id="process-title">Как работя</h2>
-            <ol class="steps">
-              <li>
-                <h3>Разказвате ми за случая</h3>
-                <p>
-                  Опишете с няколко изречения какъв документ ви трябва, с какви материали разполагате и дали имате
-                  краен срок.
-                </p>
-              </li>
-              <li>
-                <h3>Уточняваме цената и срока</h3>
-                <p>
-                  Преди да започна, договаряме кои документи ще подготвя, колко ще струват и кога ще ги получите.
-                </p>
-              </li>
-              <li>
-                <h3>Преглеждате проекта</h3>
-                <p>Получавате текста за преглед. Обсъждаме вашите бележки и уточняваме окончателния вариант.</p>
-              </li>
-            </ol>
+            <h2 id="process-title">{{processTitle}}</h2>
+            <ol class="steps">{{processSteps}}</ol>
             <button type="button" class="button outline" data-ask aria-haspopup="dialog">
               <svg class="ico" aria-hidden="true"><use href="#write" /></svg>
-              Опишете случая
+              {{processButton}}
             </button>
           </div>
           <div class="desk">
@@ -305,54 +245,22 @@
           </div>
         </div>
       </section>
-      <section id="faq" class="wrap faq" aria-labelledby="questions-title">
-        <h2 id="questions-title">Често задавани въпроси</h2>
-        <div class="faqs">
-          <details name="question">
-            <summary>Какво да включа в първото запитване?</summary>
-            <p>
-              Опишете накратко задачата и срока. За жалба посочете институцията и кога сте получили отговора ѝ. За
-              обществена поръчка добавете линк или номер на процедурата. Пропуснете ЕГН и други чувствителни данни.
-            </p>
-          </details>
-          <details name="question">
-            <summary>Как се определя цената?</summary>
-            <p>
-              Цената зависи от вида и броя на документите, обема на материалите за преглед и срока. Уточняваме я
-              предварително за конкретната задача.
-            </p>
-          </details>
-          <details name="question">
-            <summary>Мога ли да възложа само част от офертата?</summary>
-            <p>
-              Да. Посочете какво вече сте подготвили и дали ви трябва съдействие за техническото предложение,
-              ценовото предложение или проверката на приложенията.
-            </p>
-          </details>
-          <details name="question">
-            <summary>Включено ли е представителство пред съд?</summary>
-            <p>
-              Услугата за жалби обхваща подготовка на проект до административен орган. Не предлагам процесуално
-              представителство пред съд.
-            </p>
-          </details>
-        </div>
-      </section>
+      {{faqSection}}
       <section id="contact" aria-labelledby="contact-title">
         <div class="wrap contact">
           <div>
-            <h2 id="contact-title">Свържете се с мен</h2>
-            <p>Посочете какъв документ ви е нужен и в какъв срок.</p>
+            <h2 id="contact-title">{{contactHeading}}</h2>
+            <p>{{contactDescription}}</p>
             <button type="button" class="button primary" data-ask aria-haspopup="dialog">
               <svg class="ico" aria-hidden="true"><use href="#write" /></svg>
-              Направете запитване
+              {{inquiryLabel}}
             </button>
           </div>
           <div class="samples">
-            <h3>Примерни контакти</h3>
+            <h3>{{contactTitle}}</h3>
             <p>
               <svg class="ico" aria-hidden="true"><use href="#mail" /></svg>
-              georgi@example.com
+              {{publicEmail}}
             </p>
             <p>
               <svg class="ico" aria-hidden="true" viewBox="0 0 24 24">
@@ -360,21 +268,21 @@
                   d="M7.4 3.1a1.6 1.6 0 0 0-1.6-.7H4.4A2.4 2.4 0 0 0 2 5c.8 8.6 8.4 16.3 17 17a2.4 2.4 0 0 0 2.6-2.4v-1.4a1.6 1.6 0 0 0-.7-1.6l-4.3-2.4a1.6 1.6 0 0 0-1.9.4L13.1 16A13.2 13.2 0 0 1 8 10.9l1.4-1.6a1.6 1.6 0 0 0 .4-1.9Z"
                 />
               </svg>
-              +359 88X XXX XXX
+              {{publicPhone}}
             </p>
           </div>
         </div>
       </section>
     </main>
     <footer class="wrap">
-      <a class="brand" href="#home" aria-label="Георги Юрист — начало">
+      <a class="brand" href="#home" aria-label="{{name}} {{profession}} — начало">
         <img src="/assets/mark.svg" width="36" height="36" alt="" />
-        <b>Георги</b>
-        <span>Юрист</span>
+        <b>{{name}}</b>
+        <span>{{profession}}</span>
       </a>
       <a href="#services">Услуги</a>
-      <a href="#process">Как работя</a>
-      <a href="#faq">Въпроси</a>
+      <a href="#process">{{processTitle}}</a>
+      {{faqLink}}
       <a href="#contact">Контакти</a>
     </footer>
     <dialog id="detail" aria-labelledby="detail-title">

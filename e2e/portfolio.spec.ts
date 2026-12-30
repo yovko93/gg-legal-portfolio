@@ -1,4 +1,17 @@
 import { expect, test, type Page } from "@playwright/test";
+import { readSettings } from "../build/settings.ts";
+
+const settings = readSettings();
+const { profile, hero, services, process: workflow, contact, faq, seo } = settings;
+const visibleQuestions = faq.enabled ? faq.items.filter((item) => item.enabled) : [];
+
+function withProfile(text: string) {
+  const { name, profession } = profile;
+  return text.replace(/\{(name|profession|professionLower)\}/g, (_, key) => {
+    if (key === "name") return name;
+    return key === "profession" ? profession : profession.toLocaleLowerCase("bg");
+  });
+}
 
 async function checkLayout(page: Page) {
   const clipped = await page.evaluate(async () => {
@@ -21,6 +34,49 @@ async function checkLayout(page: Page) {
   });
   expect(clipped).toEqual([]);
 }
+
+test.describe("static content", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("the page includes public settings without client-side rendering", async ({ page }) => {
+    await page.goto("/");
+    await expect(page).toHaveTitle(withProfile(seo.title));
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+      "content",
+      withProfile(seo.description),
+    );
+    await expect(page.locator(".brand b")).toHaveText([profile.name, profile.name]);
+    await expect(page.locator(".brand span")).toHaveText([profile.profession, profile.profession]);
+    await expect(page.locator(".eyebrow")).toHaveText(hero.subtitle);
+    await expect(page.locator("#headline")).toContainText(hero.title);
+    await expect(page.locator("#headline > span")).toHaveText(hero.highlightedTitle);
+    await expect(page.locator(".intro > p")).toHaveText(withProfile(hero.description));
+    await expect(page.locator("#home [data-ask]")).toHaveText(hero.inquiryLabel);
+    await expect(page.locator('#home a[href="#services"]')).toHaveText(hero.servicesLabel);
+    await expect(page.locator("#service-title")).toHaveText(services.title);
+    for (const [id, service] of Object.entries(services.items)) {
+      const card = page.locator(`[data-service="${id}"]`);
+      await expect(card.locator("strong")).toHaveText(service.name);
+      await expect(card.locator("span:not(.more)")).toHaveText(service.summary);
+      await expect(card.locator(".more")).toHaveText(services.exampleLabel);
+    }
+    await expect(page.locator("#process-title")).toHaveText(workflow.title);
+    await expect(page.locator(".steps h3")).toHaveText(workflow.steps.map((step) => step.title));
+    await expect(page.locator(".steps p")).toHaveText(workflow.steps.map((step) => step.description));
+    await expect(page.locator("#process [data-ask]")).toHaveText(workflow.buttonLabel);
+    await expect(page.locator("#contact-title")).toHaveText(contact.heading);
+    await expect(page.locator("#contact-title + p")).toHaveText(contact.description);
+    await expect(page.locator(".samples h3")).toHaveText(contact.title);
+    await expect(page.locator(".samples p")).toHaveText([contact.email, contact.phone]);
+    await expect(page.locator("#faq")).toHaveCount(visibleQuestions.length ? 1 : 0);
+    await expect(page.locator('a[href="#faq"]')).toHaveCount(visibleQuestions.length ? 2 : 0);
+    if (visibleQuestions.length) {
+      await expect(page.locator("#questions-title")).toHaveText(faq.title);
+      await expect(page.locator("#faq summary")).toHaveText(visibleQuestions.map((item) => item.question));
+      await expect(page.locator("#faq details p")).toHaveText(visibleQuestions.map((item) => item.answer));
+    }
+  });
+});
 
 for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
   test(`light and dark layouts at ${width}px`, async ({ page }) => {
@@ -78,37 +134,36 @@ test("mobile navigation restores focus, highlights the section and opens one FAQ
   await expect(menu).toBeFocused();
   await expect(menu).toHaveAttribute("aria-expanded", "false");
   await menu.press("Enter");
-  const faq = page.locator('#nav a[href="#faq"]');
-  await faq.click();
-  await expect(page).toHaveURL(/#faq$/);
+  const target = visibleQuestions.length ? "#faq" : "#process";
+  const link = page.locator(`#nav a[href="${target}"]`);
+  await link.click();
+  await expect(page).toHaveURL(new RegExp(target + "$"));
   await expect(menu).toHaveAttribute("aria-expanded", "false");
-  await expect(faq).toHaveAttribute("aria-current", "location");
+  await expect(link).toHaveAttribute("aria-current", "location");
   const questions = page.locator("#faq details");
-  await questions.nth(0).locator("summary").press("Enter");
-  await expect(questions.nth(0)).toHaveJSProperty("open", true);
-  await questions.nth(1).locator("summary").press("Enter");
-  await expect(questions.nth(1)).toHaveJSProperty("open", true);
-  await expect(questions.nth(0)).toHaveJSProperty("open", false);
+  await expect(questions).toHaveCount(visibleQuestions.length);
+  for (let i = 0; i < Math.min(2, visibleQuestions.length); i++) {
+    await questions.nth(i).locator("summary").press("Enter");
+    await expect(questions.nth(i)).toHaveJSProperty("open", true);
+    await expect(page.locator("#faq details[open]")).toHaveCount(1);
+  }
 });
 
 test("each service opens its own example and preselects the matching inquiry", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto("/");
-  const services = {
-    appeal: ["Жалби", "общината"],
-    contract: ["Договори", "сайт"],
-    authority: ["За възложители", "компютри"],
-    bidder: ["За участници", "училище"],
-  } as const;
-  for (const [id, [title, example]] of Object.entries(services)) {
+  for (const [id, service] of Object.entries(services.items)) {
     const card = page.locator(`[data-service="${id}"]`);
     await card.press("Enter");
-    await expect(page.getByRole("dialog", { name: title })).toBeVisible();
-    await expect(page.locator("#case")).toContainText(example);
+    await expect(page.getByRole("dialog", { name: service.name })).toBeVisible();
+    await expect(page.locator("#case")).toHaveText(`„${service.question}“`);
+    await expect(page.locator("#result")).toHaveText(service.result);
+    await expect(page.locator("#needed")).toHaveText(service.materials);
     await checkLayout(page);
     await page.locator("#about-request").press("Enter");
     await expect(page.locator("#choice")).toHaveValue(id);
-    await expect(page.locator("#choice option:checked")).toHaveText(title);
+    await expect(page.locator("#choice option:checked")).toHaveText(service.name);
+    await expect(page.locator("#message")).toHaveAttribute("placeholder", service.tip);
     await checkLayout(page);
     await page.keyboard.press("Escape");
     await expect(card).toBeFocused();
@@ -155,7 +210,9 @@ test("draft errors, review, copy and edit stay local in the dark theme", async (
   const preview = page.locator("#prepared");
   await expect(preview).toBeFocused();
   await expect(preview).toHaveValue(new RegExp(sample));
-  await expect(preview).toHaveValue(/Изготвяне на договор/);
+  const prepared = await preview.inputValue();
+  expect(prepared).toContain(`Здравейте, ${profile.name},`);
+  expect(prepared).toContain(services.items.contract.description);
   await page.locator("#copy-btn").click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await preview.inputValue());
   await page.locator("#edit").click();

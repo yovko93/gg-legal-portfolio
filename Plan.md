@@ -4,7 +4,7 @@
 
 **Design baseline** · Approved Variant 2. The private prototype stays separate from the public source tree. Its light palette is the reference for the first visit.
 
-**Status** · M1 and M2 are implemented. The [public GitHub repository](https://github.com/yovko93/gg-legal-portfolio) uses `main` as its default branch. The current inquiry dialog prepares a local draft. The Worker returns HTTP 503 for submissions until M4–M5.
+**Status** · M1, M2 and M2.1 are implemented. Edit the [public content](appsettings.json) using the [editing guide](README.md#edit-website-content). M3 is next. The [public GitHub repository](https://github.com/yovko93/gg-legal-portfolio) uses `main` as its default branch. The current inquiry dialog prepares a local draft. The Worker returns HTTP 503 for submissions until M4–M5.
 
 ## 1. Architecture decision
 
@@ -30,16 +30,17 @@ The initial site has four services, one form and no signed-in area. One reposito
 
 ## 2. Delivery roadmap
 
-Estimates assume one developer, access to the approved source and existing artwork, and one language. The original **21–32 engineering hours** exclude waiting for DNS changes, account provisioning, content approval and privacy review. Re-estimate if the provider or data-storage requirements change.
+Estimates assume one developer, access to the approved source and existing artwork, and one language. The revised **22–35 engineering hours** include configurable content in M2.1 and exclude waiting for DNS changes, account provisioning, content approval and privacy review. Re-estimate if the provider or data-storage requirements change.
 
 | Milestone | Outcome | Hours | Depends on |
 | --- | --- | ---: | --- |
 | M1 | Project foundation and local development | 2–3 | Approved source |
 | M2 | Responsive Variant 2 with light and dark themes | 3–4 | M1 |
-| M3 | Inquiry form with review and editing | 3–5 | M2 |
+| M2.1 | Configurable website content in one JSON file | 2–3 | M2 |
+| M3 | Inquiry form with review and editing | 3–5 | M2.1 |
 | M4 | Validated API and abuse prevention | 3–5 | M1 and agreed field names |
 | M5 | Email service and real inbox verification | 3–5 | M3, M4 and approved test infrastructure |
-| M6 | Final copy, privacy and search visibility | 2–3 | M2 and owner inputs |
+| M6 | Final copy, privacy and search visibility | 2–3 | M2.1 and owner inputs |
 | M7 | Automated tests and release checks | 3–4 | M3–M6 |
 | M8 | Production deployment and support | 2–3 | M7 and launch approval |
 
@@ -70,6 +71,7 @@ npm run preview
 | --- | --- |
 | `index.html`, `privacy/index.html` | Portfolio and privacy notice. Configure the build to emit both pages. |
 | `public/assets/` | Portrait, desk photo, logo, fonts and font license |
+| `appsettings.json`, `build/` | Public Bulgarian content, validation and static HTML generation |
 | `src/` | Page styles, navigation, service dialogs, inquiry form and review state |
 | `shared/inquiry.ts` | Stable service identifiers, Bulgarian labels, field limits and validation |
 | `worker/index.ts`, `worker/inquiries.ts` | Route, request checks, response mapping and orchestrating a send |
@@ -79,16 +81,28 @@ npm run preview
 
 ### M2 — Preserve Variant 2 and add a theme switch
 
-- [x] **M2.1** Import the prototype’s `dist/index.html`, `dist/style.css`, `dist/app.js` and `dist/assets/` as editable source. Exclude prior hosting identifiers, Git metadata and deployment archives.
-- [x] **M2.2** Keep the mint background, gold underline, arched portrait, scales emblem, four illustrated services and “Как работя” photo. Preserve the Bulgarian type forms.
-- [x] **M2.3** Preserve section links, active navigation, mobile menu, FAQ and service examples. Use stable IDs instead of array positions for service selection.
-- [x] **M2.4** Test the layout at 320, 375, 390, 430, 768, 1024 and 1440 CSS pixels. Check keyboard navigation, focus restoration after dialogs, zoom, reduced motion and readable errors.
-- [x] **M2.5** Start in light mode. Add a keyboard-accessible moon/sun button to the header for switching between light and dark. Keep the same layout, images and service illustrations in both themes. Apply theme colors to the menu, dialogs, controls, errors and focus indicators.
-- [x] **M2.6** Restore the chosen theme before first paint when storage is available. If storage is blocked, keep the switch functional for the open page. Persist only `gg-theme` (`light` or `dark`). Keep inquiry drafts in memory.
+- [x] **M2.A** Import the prototype’s `dist/index.html`, `dist/style.css`, `dist/app.js` and `dist/assets/` as editable source. Exclude prior hosting identifiers, Git metadata and deployment archives.
+- [x] **M2.B** Keep the mint background, gold underline, arched portrait, scales emblem, four illustrated services and “Как работя” photo. Preserve the Bulgarian type forms.
+- [x] **M2.C** Preserve section links, active navigation, mobile menu, FAQ and service examples. Use stable IDs instead of array positions for service selection.
+- [x] **M2.D** Test the layout at 320, 375, 390, 430, 768, 1024 and 1440 CSS pixels. Check keyboard navigation, focus restoration after dialogs, zoom, reduced motion and readable errors.
+- [x] **M2.E** Start in light mode. Add a keyboard-accessible moon/sun button to the header for switching between light and dark. Keep the same layout, images and service illustrations in both themes. Apply theme colors to the menu, dialogs, controls, errors and focus indicators.
+- [x] **M2.F** Restore the chosen theme before first paint when storage is available. If storage is blocked, keep the switch functional for the open page. Persist only `gg-theme` (`light` or `dark`). Keep inquiry drafts in memory.
 
 **Acceptance** · The approved desktop and mobile layouts remain recognisable. No text or control is clipped. Each service opens its own example and selects the corresponding inquiry type. A first visit uses the approved light palette. Selecting dark survives a reload when the browser permits storage.
 
 **Verification** · Chromium layout checks cover both themes at all seven widths, keyboard navigation, focus restoration, blocked storage and reflow at the effective viewport of 200% zoom. Physical device and second-engine checks remain in M7.
+
+### M2.1 — Configurable website content
+
+- [x] **M2.1.1** Move the profile, hero, contact details, page title and meta description to one public `appsettings.json`. Reuse the profile in both brand links, the seal, portrait description and inquiry greeting.
+- [x] **M2.1.2** Configure all four cards, service examples, required materials, field hints and inquiry descriptions. Keep the four existing IDs and their illustrations fixed.
+- [x] **M2.1.3** Configure the “Как работя” heading, ordered steps and button. Let editors add, remove, reorder and temporarily hide FAQ entries. Omit the FAQ and both links when disabled or empty.
+- [x] **M2.1.4** Validate the settings during development and build. Render escaped public copy into HTML so it works without JavaScript. Keep delivery settings and credentials on the server.
+- [x] **M2.1.5** Document editing and publication. Check edited content, invalid settings, FAQ visibility, both themes, service selection and the production build.
+
+**Acceptance** · Editing one JSON file updates the built page and dialogs. Invalid fields identify the error before publication. The initial text and layout match Variant 2. A content change takes effect on the hosted site after a new build and deployment.
+
+**Verification** · The default copy produced identical full-page screenshots at eight viewport widths in both themes. Browser tests also passed on a preview with a longer profile, an edited service, an additional step and the FAQ disabled. A malformed file and a blank FAQ answer each blocked the build.
 
 ### M3 — Visitor inquiry flow
 
