@@ -7,6 +7,7 @@ import { readSettings } from "./build/settings.ts";
 process.env.CLOUDFLARE_CF_FETCH_ENABLED ??= "false";
 
 let turnstileSiteKey = "";
+const localPreview = !process.env.CLOUDFLARE_ENV;
 
 export default defineConfig({
   appType: "mpa",
@@ -14,12 +15,12 @@ export default defineConfig({
     {
       name: "portfolio-content",
       configResolved(config) {
-        turnstileSiteKey = config.env.VITE_TURNSTILE_SITE_KEY?.trim() ?? "";
+        turnstileSiteKey = localPreview ? "" : config.env.VITE_TURNSTILE_SITE_KEY?.trim() ?? "";
       },
       transformIndexHtml: {
         order: "post",
         handler(html) {
-          return renderPage(html, readSettings(), turnstileSiteKey);
+          return renderPage(html, readSettings(), turnstileSiteKey, localPreview);
         },
       },
     },

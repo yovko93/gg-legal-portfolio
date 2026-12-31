@@ -1,5 +1,6 @@
 import { env as bindings } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { previewPrefix } from "../shared/inquiry";
 import { handleInquiry, type InquiryEmailService } from "../worker/inquiries";
 
 const origin = "https://portfolio.example";
@@ -33,6 +34,7 @@ function setup() {
   const limit = vi.fn<RateLimit["limit"]>().mockResolvedValue({ success: true });
   const env = {
     APP_ENV: "staging" as const,
+    MAIL_MODE: "resend",
     ALLOWED_ORIGIN: origin,
     TURNSTILE_SECRET_KEY: crypto.randomUUID(),
     INQUIRY_LIMIT: { limit },
@@ -42,6 +44,14 @@ function setup() {
   const send = vi.fn<InquiryEmailService["send"]>().mockResolvedValue({ messageId: crypto.randomUUID() });
   const submit = (request = post()) => handleInquiry(request, env, { send });
   return { log, limit, env, verify, send, submit };
+}
+
+function mailSettings() {
+  return {
+    MAIL_FROM: "forms@notify.example.org",
+    INQUIRY_TO: "office@example.org",
+    RESEND_API_KEY: crypto.randomUUID(),
+  };
 }
 
 afterEach(() => {
@@ -99,6 +109,103 @@ describe("Inquiry protections", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it("only simulates on loopback, without contacting providers or acknowledging real acceptance", async () => {
+    const { env, verify, send, log } = setup();
+    const remote = { ...env, ...mailSettings() };
+    const local = { ...remote, APP_ENV: "local" as const, MAIL_MODE: "simulated" };
+    const target = "http://localhost:5173";
+    const submissionId = crypto.randomUUID();
+    const data = { submissionId, turnstileToken: previewPrefix + crypto.randomUUID() };
+    const reference = submissionId.slice(0, 8).toUpperCase();
+    const response = await handleInquiry(post(data, target), local, { send });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ simulated: true, reference });
+    expect(log.mock.calls[0]).toEqual([{ reference, outcome: "simulated", durationMs: expect.any(Number) }]);
+    expect((await handleInquiry(post(data), local)).status).toBe(403);
+    expect((await handleInquiry(post(data), remote)).status).toBe(403);
+    expect((await handleInquiry(post({ ...data, name: " " }, target), local)).status).toBe(422);
+    expect((await handleInquiry(post({ turnstileToken: previewPrefix }, target), local)).status).toBe(403);
+    expect((await handleInquiry(post(data, target), { ...local, MAIL_MODE: "resend" })).status).toBe(503);
+    expect(verify).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("fails closed on disabled mail or invalid server-only routing, even with other settings present", async () => {
+    const { env, verify } = setup();
+    for (const change of [
+      { MAIL_MODE: "disabled" },
+      { MAIL_MODE: "simulated" },
+      { RESEND_API_KEY: "" },
+      { RESEND_API_KEY: "not a key" },
+      { MAIL_FROM: "" },
+      { MAIL_FROM: "a@example.org\r\nBcc: other@example.org" },
+      { INQUIRY_TO: "a@example.org,b@example.org" },
+      { INQUIRY_TO: " " },
+    ]) {
+      const response = await handleInquiry(post(), { ...env, ...mailSettings(), ...change });
+      expect(response.status).toBe(503);
+      expect(await response.json()).toEqual({
+        error: "inquiries_unavailable",
+        reference: expect.any(String),
+      });
+    }
+    expect(verify).not.toHaveBeenCalled();
+  });
+
+  it("reverifies a manual retry after a lost response and produces only one simulated delivery", async () => {
+    const { env, verify: network, log } = setup();
+    const config = { ...env, ...mailSettings() };
+    const submissionId = crypto.randomUUID();
+    const reference = submissionId.slice(0, 8).toUpperCase();
+    const providerId = crypto.randomUUID();
+    const challenges = new Set<string>();
+    let attempts = 0;
+    let deliveries = 0;
+    let firstBody: BodyInit | null | undefined;
+    network.mockImplementation(async (url, init) => {
+      if (url === "https://challenges.cloudflare.com/turnstile/v0/siteverify") {
+        challenges.add(JSON.parse(String(init?.body)).response);
+        return Response.json(accepted);
+      }
+      if (url !== "https://api.resend.com/emails") throw new Error("Unexpected destination");
+      attempts++;
+      const key = new Headers(init?.headers).get("Idempotency-Key");
+      if (key !== "inquiry/" + submissionId || challenges.size !== attempts)
+        return new Response(null, { status: 409 });
+      if (attempts === 1) {
+        firstBody = init?.body;
+        deliveries++;
+        throw new Error("Lost response after acceptance");
+      }
+      if (firstBody !== init?.body) return new Response(null, { status: 409 });
+      return Response.json({ id: providerId });
+    });
+    const first = await handleInquiry(post({ submissionId }), config);
+    expect(first.status).toBe(503);
+    expect(attempts).toBe(1);
+    const retry = await handleInquiry(post({ submissionId }), config);
+    expect(retry.status).toBe(202);
+    expect(await retry.json()).toEqual({ reference });
+    expect(challenges.size).toBe(2);
+    expect(attempts).toBe(2);
+    expect(deliveries).toBe(1);
+    expect(log.mock.calls[1]).toEqual([{ reference, outcome: "accepted", durationMs: expect.any(Number) }]);
+  });
+
+  it("reports provider quota exhaustion separately from local IP throttling without leaking details", async () => {
+    const { env, verify: network, log } = setup();
+    network
+      .mockResolvedValueOnce(Response.json(accepted))
+      .mockResolvedValueOnce(Response.json({ message: "Internal quota details" }, { status: 429 }));
+    const response = await handleInquiry(post(), { ...env, ...mailSettings() });
+    expect(response.status).toBe(503);
+    const body = await response.json<{ reference: string }>();
+    expect(body).toEqual({ error: "submission_unconfirmed", reference: expect.any(String) });
+    expect(log.mock.calls).toEqual([
+      [{ reference: body.reference, outcome: "mail_quota", durationMs: expect.any(Number) }],
+    ]);
+  });
+
   it("blocks a sixth attempt with the configured binding and keeps other sources independent", async () => {
     const { env, verify, send } = setup();
     const config = { ...env, INQUIRY_LIMIT: bindings.INQUIRY_LIMIT };
@@ -129,7 +236,7 @@ describe("Inquiry protections", () => {
     expect((await handleInquiry(post(), { ...env, TURNSTILE_SECRET_KEY: "" }, { send })).status).toBe(503);
     expect(verify).not.toHaveBeenCalled();
     expect((await handleInquiry(post(), env)).status).toBe(503);
-    expect(verify).toHaveBeenCalledOnce();
+    expect(verify).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
   });
 
@@ -165,7 +272,7 @@ describe("Inquiry protections", () => {
       submissionId,
     });
     const body = await response.json<{ reference: string }>();
-    expect(body).toEqual({ reference: expect.stringMatching(/^[a-f0-9-]{36}$/) });
+    expect(body).toEqual({ reference: submissionId.slice(0, 8).toUpperCase() });
     expect(body.reference).not.toBe(submissionId);
     expect(log.mock.calls).toEqual([
       [{ reference: body.reference, outcome: "accepted", durationMs: expect.any(Number) }],

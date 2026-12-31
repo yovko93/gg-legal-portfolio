@@ -1,17 +1,24 @@
 import { profile, services } from "../appsettings.json";
 import {
+  isLoopback,
   isService,
   messageLimit,
+  previewPrefix,
   serviceIds,
   todayInSofia,
   validateInquiry,
   type Inquiry,
   type InquiryFields,
   type ServiceId,
-  type Submission,
 } from "../shared/inquiry";
 import { byId, setupDialog } from "./dialog";
-import { prepareSubmission, sendInquiry, type SubmissionResult } from "./submission";
+import {
+  prepareSubmission,
+  retryExpired,
+  sendInquiry,
+  type Attempt,
+  type SubmissionResult,
+} from "./submission";
 import { requestToken } from "./turnstile";
 
 const dialog = byId<HTMLDialogElement>("draft");
@@ -29,6 +36,7 @@ const error = byId("form-error");
 const review = byId("review");
 const output = byId<HTMLTextAreaElement>("prepared");
 const note = byId("copied");
+const simulation = byId("simulation-result");
 const send = byId<HTMLButtonElement>("send");
 const sendLabel = send.querySelector("span")!;
 const edit = byId<HTMLButtonElement>("edit");
@@ -43,7 +51,7 @@ const cancelChallenge = byId("cancel-challenge");
 
 type Selection = ServiceId | "";
 const drafts = new Map<Selection, InquiryFields>();
-const attempts = new Map<ServiceId, Submission>();
+const attempts = new Map<ServiceId, Attempt>();
 let selected: Selection = "";
 let preview: Inquiry | undefined;
 let sending = false;
@@ -51,6 +59,14 @@ let challengeController: AbortController | undefined;
 let retryAt = 0;
 let retryTimer: number | undefined;
 const showDialog = setupDialog(dialog, () => sending);
+
+function localPreview() {
+  return (
+    challenge.dataset.localPreview === "true" &&
+    challenge.dataset.sitekey === "" &&
+    isLoopback(location.hostname)
+  );
+}
 
 for (const id of serviceIds) {
   choice.add(new Option(services.items[id].name, id));
@@ -127,6 +143,10 @@ function display(view: "edit" | "review" | "success") {
   review.hidden = view !== "review";
   success.hidden = view !== "success";
   byId("test-notice").hidden = view === "success";
+  if (localPreview())
+    byId("test-notice").textContent = "Локален тест с примерни данни. Няма да бъде изпратен имейл.";
+  simulation.hidden = true;
+  simulation.textContent = "";
   byId("step").textContent =
     view === "edit" ? "Стъпка 1 от 2" : view === "review" ? "Стъпка 2 от 2" : "Готово";
   byId("draft-title").textContent = view === "review" ? "Преглед на запитването" : "Вашето запитване";
@@ -185,6 +205,8 @@ form.addEventListener("submit", (event) => {
   preview = result.value;
   output.value = formatReview(preview);
   display("review");
+  send.hidden = false;
+  if (reviewExpired(preview)) return;
   updateSend();
   output.scrollTop = 0;
   output.focus({ preventScroll: true });
@@ -232,7 +254,15 @@ function showFailure(message: string, retry = 0) {
   failure.focus();
 }
 
-function deadlineExpired(data: Inquiry) {
+function reviewExpired(data: Inquiry) {
+  if (retryExpired(data, attempts.get(data.service))) {
+    showFailure(
+      "Запитването може вече да е получено. Преди да изпратите ново, свържете се с мен за потвърждение.",
+      retryAt,
+    );
+    send.hidden = true;
+    return true;
+  }
   deadline.min = todayInSofia();
   if (!data.deadline || data.deadline >= deadline.min) return false;
   setStage("idle");
@@ -241,22 +271,17 @@ function deadlineExpired(data: Inquiry) {
   return true;
 }
 
-send.addEventListener("click", async () => {
-  if (!dialog.open || !preview || sending || Date.now() < retryAt) return;
-  const data = preview;
-  if (deadlineExpired(data)) return;
-  failure.hidden = true;
-  note.textContent = "";
+async function verifyAttempt() {
   const siteKey = challenge.dataset.sitekey;
   if (!siteKey) return showFailure("Изпращането все още не е достъпно. Можете да копирате текста.");
 
   const controller = new AbortController();
   challengeController = controller;
   setStage("verifying");
-  let token: string;
   try {
-    token = await requestToken(challenge, siteKey, controller.signal);
+    const token = await requestToken(challenge, siteKey, controller.signal);
     controller.signal.throwIfAborted();
+    return token;
   } catch {
     if (!controller.signal.aborted) {
       return showFailure("Проверката не беше успешна. Опитайте отново.");
@@ -267,17 +292,38 @@ send.addEventListener("click", async () => {
   } finally {
     challengeController = undefined;
   }
+}
 
-  // Both the review and the interactive challenge can span midnight in Sofia.
-  if (deadlineExpired(data)) return;
+send.addEventListener("click", async () => {
+  if (!dialog.open || !preview || send.hidden || sending || Date.now() < retryAt) return;
+  const data = preview;
+  if (reviewExpired(data)) return;
+  failure.hidden = true;
+  note.textContent = "";
+  const token = localPreview() ? previewPrefix + crypto.randomUUID() : await verifyAttempt();
+  if (!token) return;
+
+  // A deadline or retry window can expire during the interactive check.
+  if (reviewExpired(data)) return;
   setStage("sending");
   let result: SubmissionResult;
   try {
-    const submission = prepareSubmission(data, attempts.get(data.service));
-    attempts.set(data.service, submission);
-    result = await sendInquiry(submission, token);
+    const attempt = prepareSubmission(data, attempts.get(data.service));
+    attempts.set(data.service, attempt);
+    const startedAt = Date.now();
+    result = await sendInquiry(attempt.submission, token);
+    if ("uncertain" in result && result.uncertain && !localPreview()) attempt.uncertainSince ??= startedAt;
   } catch {
     result = { accepted: false, message: "Не успяхме да подготвим изпращането. Опитайте отново." };
+  }
+  if ("simulated" in result) {
+    setStage("idle");
+    attempts.delete(data.service);
+    send.hidden = true;
+    simulation.hidden = false;
+    simulation.textContent = "Тест № " + result.reference + " е успешен. Имейл не е изпратен.";
+    simulation.focus();
+    return;
   }
   if (!result.accepted) return showFailure(result.message, result.retryAt);
 

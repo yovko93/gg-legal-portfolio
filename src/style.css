@@ -1032,13 +1032,17 @@ select {
   color: var(--dark);
   margin-top: 6px;
 }
+#simulation-result,
 #send-error {
   background: var(--mist);
-  border-left: 3px solid var(--error);
+  border-left: 3px solid var(--teal);
   margin-top: 12px;
   padding: 13px 15px;
   border-radius: 0 12px 12px 0;
   font-size: 0.94rem;
+}
+#send-error {
+  border-left-color: var(--error);
 }
 .direct-contact {
   display: flex;

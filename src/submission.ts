@@ -1,21 +1,35 @@
-import type { Inquiry, Submission } from "../shared/inquiry";
+import { inquiryReference, previewPrefix, type Inquiry, type Submission } from "../shared/inquiry";
 
-export function prepareSubmission(inquiry: Inquiry, previous?: Submission): Submission {
-  if (
-    previous &&
+// Keep retry timing out of the request body and reserve the request timeout before key expiry.
+export type Attempt = { submission: Submission; uncertainSince?: number };
+const requestTimeout = 15_000;
+const retryWindow = 24 * 60 * 60 * 1000 - requestTimeout;
+
+function unchanged(inquiry: Inquiry, previous: Submission) {
+  return (
     previous.service === inquiry.service &&
     previous.name === inquiry.name &&
     previous.email === inquiry.email &&
     previous.message === inquiry.message &&
     previous.deadline === inquiry.deadline
-  ) {
-    return previous;
-  }
-  return { ...inquiry, submissionId: crypto.randomUUID() };
+  );
+}
+
+export function retryExpired(inquiry: Inquiry, previous?: Attempt) {
+  if (previous?.uncertainSince === undefined || !unchanged(inquiry, previous.submission)) return false;
+  const elapsed = Date.now() - previous.uncertainSince;
+  return elapsed < 0 || elapsed >= retryWindow;
+}
+
+export function prepareSubmission(inquiry: Inquiry, previous?: Attempt): Attempt {
+  if (previous && unchanged(inquiry, previous.submission)) return previous;
+  return { submission: { ...inquiry, submissionId: crypto.randomUUID() } };
 }
 
 export type SubmissionResult =
-  { accepted: true; reference: string } | { accepted: false; message: string; retryAt?: number };
+  | { accepted: true; reference: string }
+  | { accepted: false; simulated: true; reference: string }
+  | { accepted: false; message: string; retryAt?: number; uncertain?: true };
 
 function retryTime(header: string | null) {
   const now = Date.now();
@@ -30,6 +44,7 @@ function retryTime(header: string | null) {
 export async function sendInquiry(submission: Submission, turnstileToken: string): Promise<SubmissionResult> {
   const uncertain = {
     accepted: false,
+    uncertain: true,
     message: "Не успяхме да потвърдим изпращането. Опитайте отново.",
   } as const;
   try {
@@ -40,12 +55,23 @@ export async function sendInquiry(submission: Submission, turnstileToken: string
       cache: "no-store",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...submission, turnstileToken }),
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(requestTimeout),
     });
-    if (response.status === 202) {
+    const preview = turnstileToken.startsWith(previewPrefix);
+    if (preview && response.status === 200) {
+      const result = await response.json();
+      if (
+        result?.simulated === true &&
+        !result.error &&
+        result.reference === inquiryReference(submission.submissionId)
+      ) {
+        return { accepted: false, simulated: true, reference: result.reference };
+      }
+    }
+    if (!preview && response.status === 202) {
       const result = await response.json();
       const reference = result?.reference;
-      if (!result?.error && typeof reference === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(reference)) {
+      if (!result?.error && !result?.simulated && reference === inquiryReference(submission.submissionId)) {
         return { accepted: true, reference };
       }
     }

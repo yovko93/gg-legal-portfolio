@@ -2,7 +2,7 @@
 
 Bulgarian legal services portfolio for Georgi. [Plan.md](Plan.md) tracks the work from the approved design through launch.
 
-**M4** · The approved Variant 2 uses Vite, TypeScript and Cloudflare Workers. Visitors can prepare a draft for each service and review it locally. The inquiry API now checks the origin, rate limit, request body and Turnstile verification before handing a request to an email adapter. Delivery is disabled until M5. Use synthetic data only.
+**M5 · Local simulation** · The approved Variant 2 uses Vite, TypeScript and Cloudflare Workers. The default local build creates a Bulgarian plain-text notification in memory and discards it. Staging and production mail remain disabled. No email account, DNS changes or secrets are needed for simulation.
 
 The first visit uses the original light design. The moon/sun button switches the whole page, menu and dialogs. Only the theme choice is saved in local storage. With blocked storage, the switch works until reload. Inquiry drafts are held in memory per service and disappear on reload.
 
@@ -12,11 +12,11 @@ Use synthetic data only. Open “Направете запитване” or cho
 
 1. Select a service, enter a reply email and your name, and describe the request. The deadline is optional. If provided, it must be today or later in Sofia.
 2. Select “Преглед на запитването”. Review, copy and edit are local actions. Switching services restores the corresponding draft. Closing the dialog retains it until reload.
-3. “Изпрати запитването” starts a fresh Turnstile check. The default local build has no public key and shows an unavailable message without loading the widget or sending any form data. The automated tests simulate the widget.
-4. When a widget is configured, cancel with “Откажете проверката” to return to the review. A successful challenge allows one same-origin JSON POST to `/api/inquiries` with a 15-second timeout. The dialog blocks edits and duplicate sends while waiting.
-5. On failure, copy the text, edit the draft or retry. A retry of the same normalized fields reuses the submission ID with a new verification token. A changed request gets a new ID. The form respects `Retry-After` on HTTP 429 and never retries automatically.
+3. On `localhost` or a loopback IP, press “Изпрати запитването”. One JSON POST goes to the local Worker. The local build skips the external challenge. The Worker validates the request and runs the same notification builder as the Resend adapter with example routing.
+4. Look for an eight-character test reference followed by “Имейл не е изпратен.” You can still copy or edit the draft. The simulation neither stores the message nor calls Turnstile or Resend.
+5. On failure, copy the text, edit the draft or retry. The browser respects `Retry-After` on HTTP 429 and never retries automatically. A changed request gets a new ID.
 
-Only HTTP 202 with a valid reference clears the accepted draft. Playwright simulates acceptance. M5 will connect the email provider and verify inbox receipt. Keep the test notice until the release checks pass.
+Only a verified HTTP 202 response with a matching reference clears an accepted draft. The local simulation uses HTTP 200 with `simulated: true`. Keep the test notice until the release checks pass.
 
 ## Edit website content
 
@@ -85,11 +85,11 @@ npm run preview
 
 To test the built site, leave the preview running and set `$env:BASE_URL` to its local origin in another PowerShell window. Run `npm run test:e2e` there and clear the override with `Remove-Item Env:BASE_URL`. Use only synthetic data. To use an existing compatible Chromium binary, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to the full executable path.
 
-| Request | Expected local result in M4 |
+| Request | Expected local result in M5 |
 | --- | --- |
 | `GET /` | 200 and Variant 2 in Bulgarian |
 | `GET /api/health` | 200 with a JSON status and the configured mail mode |
-| `POST /api/inquiries` | Local requests that pass origin, rate and input checks return 503 with `inquiries_unavailable`. No provider is contacted. |
+| `POST /api/inquiries` | 200 with a simulation marker and a reference for a valid local test. A non-simulated send is unavailable. |
 | `GET /api/missing` | 404 with JSON |
 | `GET /missing` | 404 without a redirect to the homepage |
 
@@ -103,9 +103,10 @@ The [request contract](Plan.md#request-contract) lists the allowed fields. The W
 | 403, 405 | Origin or verification rejected, or a method other than POST |
 | 429 | Rate limit reached. Wait 60 seconds before retrying. |
 | 503 | Configuration or service unavailable, timeout or unconfirmed submission |
-| 202 | Reserved for a verified request accepted by the email adapter with a message ID. Only simulated in M4 tests. |
+| 200 | Local simulation only. The draft stays available. |
+| 202 | The configured email provider accepted a verified request and returned a valid message ID. |
 
-Every inquiry response uses JSON, `Cache-Control: no-store` and an opaque reference generated by the Worker. Only the reference, outcome and duration reach the application log. Workers Logs, invocation logs and traces are disabled in Wrangler. Keep request bodies, tokens, submitted fields and raw IPs out of monitoring and test artifacts.
+Every inquiry response uses JSON, `Cache-Control: no-store` and a reference. Successful submissions use the first eight hexadecimal characters of the normalized UUID in uppercase, matching the email subject. This short code is for support, never for authorization or deduplication. Only the reference, outcome and duration reach the application log. Workers Logs, invocation logs and traces are disabled in Wrangler. Keep request bodies, tokens, submitted fields and raw IPs out of monitoring and test artifacts.
 
 ### Configure each remote environment
 
@@ -113,7 +114,7 @@ Every inquiry response uses JSON, `Cache-Control: no-store` and an opaque refere
 2. Restrict the Turnstile widget to the correct hostname. Set `VITE_TURNSTILE_SITE_KEY` in the Vite build environment and store the matching `TURNSTILE_SECRET_KEY` as a Worker secret for that environment. Keep both out of `appsettings.json`. Only the site key belongs in the browser. Rebuild when changing it.
 3. The browser requests the widget only on explicit send. The Worker checks [Siteverify](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/) for success, the exact hostname and the `inquiry` action. It sends only the secret and token to Siteverify. The email adapter receives validated fields and the submission ID.
 4. The [rate limit binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) uses `CF-Connecting-IP` at the Cloudflare edge. Each environment has its own namespace. Confirm these IDs are unused by other Workers on the account before deployment. Tune `simple.limit` in the matching `INQUIRY_LIMIT` binding. The initial setting is five same-origin attempts per 60 seconds per source, approximate per Cloudflare location.
-5. Use only a loopback address in local development. Local requests share a counter within a running server. Restarting Vite resets it. The local Worker validates the request but never calls Siteverify or the email adapter. Browser tests intercept Turnstile and Worker tests use synthetic responses. Live widget verification and delivery require separate staging checks.
+5. Use only a loopback address in local development. Local requests share a counter within a running server. Restarting Vite resets it. The local Worker calls only the simulated adapter. The local preview marker is rejected by both remote environments. Browser tests intercept Turnstile and Worker tests use synthetic responses. Live widget verification and delivery require separate staging checks.
 
 ## Structure
 
@@ -123,6 +124,7 @@ Every inquiry response uses JSON, `Cache-Control: no-store` and an opaque refere
 - [src/inquiry.ts](src/inquiry.ts) manages form steps and in-memory drafts. [src/submission.ts](src/submission.ts) handles request IDs, the same-origin POST and safe responses. [src/turnstile.ts](src/turnstile.ts) owns the widget lifecycle.
 - [public/assets/](public/assets/) contains the two WebP images, logo, Manrope fonts and their [font license](public/assets/manrope-license.txt).
 - [worker/index.ts](worker/index.ts) routes the API. [worker/inquiries.ts](worker/inquiries.ts) coordinates the rate limit, [request validation](worker/request.ts), [Siteverify](worker/turnstile.ts) and the email adapter. Existing static files are served directly.
+- [worker/email/](worker/email/) contains the notification builder, simulation and Resend HTTPS adapter.
 - [tests/](tests/) covers Worker responses. [e2e/](e2e/) covers the browser experience at 320, 375, 390, 430, 768, 1024 and 1440 CSS pixels.
 - [vite.config.ts](vite.config.ts) and [wrangler.jsonc](wrangler.jsonc) configure the build, static asset routing and Worker. The Cloudflare Vite plugin is pinned to 1.72.4 to use Wrangler configuration directly. Its v2 configuration format is different.
 - Separate TypeScript projects keep DOM types out of the Worker and Worker bindings out of the browser. Run `npm run cf-typegen` once if your editor is missing the generated `Env` type.
@@ -135,7 +137,7 @@ Every inquiry response uses JSON, `Cache-Control: no-store` and an opaque refere
 | `staging` | `gg-legal-portfolio-staging` | `disabled` |
 | `production` | `gg-legal-portfolio` | `disabled` |
 
-The local mode reserves a setting for the simulated email service. No email adapter is connected in M4. The health endpoint only checks the running Worker. It cannot confirm inbox delivery.
+The local Worker cannot send real mail even with credentials present. The health endpoint only checks the running Worker. It cannot confirm inbox delivery.
 
 To check a named build locally in PowerShell, select the environment before building. The command below only creates local output.
 
@@ -155,6 +157,22 @@ Build again without `CLOUDFLARE_ENV` to restore local output. Vite uses simulate
 
 This repository is public. The `private` flag in [package.json](package.json) prevents accidental publication to the npm registry. It does not control GitHub visibility.
 
-[.dev.vars.example](.dev.vars.example) documents proposed server settings for M4–M5. Keep real values in ignored local files or the appropriate Worker secret store. Browser variables prefixed with `VITE_` are public. Keep API keys, the destination mailbox and bot verification secrets on the server.
+[.dev.vars.example](.dev.vars.example) lists the server-only mail settings and contains no credentials. Keep real values in ignored local files or the appropriate Worker secret store. Browser variables prefixed with `VITE_` are public. Keep API keys, the destination mailbox and bot verification secrets on the server.
 
-The planned email service sends a single notification to Georgi after an explicit visitor action. The verified sender and destination come from server settings. The validated visitor email belongs in `Reply-To`. See [the email milestone](Plan.md#m5--inquiry-email-service) for acceptance tests.
+The Worker builds a single notification for Georgi. A fixed Bulgarian service label and a short reference form the subject. The visitor's name, address, service, optional date and description appear in the plain-text body. The validated visitor address is used for `Reply-To`. The visitor receives no automatic confirmation.
+
+### Retry behavior
+
+Resend requests use [an idempotency key](https://resend.com/docs/dashboard/emails/idempotency-keys) of `inquiry/<submissionId>`. The same normalized draft reuses the full ID and the same email payload. A new Turnstile token is verified separately on each remote attempt. The Worker supplies a five-second send deadline. Quota errors, conflicts, timeouts and invalid receipts cannot produce a success response.
+
+After an uncertain send, the open page stops unchanged retries 15 seconds before the 24-hour key window ends, or if the clock moves before the attempt. The visitor can still copy the draft and contact the practice. This protection is limited to the open page. Reloading discards the in-memory draft and ID. Check whether the original arrived before creating another inquiry.
+
+### Future staging verification
+
+Live delivery is outside the current local simulation. Keep `MAIL_MODE` set to `disabled` on both remote Workers until the owner approves testing.
+
+1. Verify a dedicated sending subdomain in Resend. Use its exact DNS records, preserve existing inbound MX records and check DMARC alignment. Disable [open and click tracking](https://resend.com/docs/api-reference/domains/update-domain) in the sending domain settings.
+2. Follow the [remote configuration](#configure-each-remote-environment) for staging. Store `RESEND_API_KEY` with sending-only access to the verified domain, plus `MAIL_FROM` and the approved staging `INQUIRY_TO` as Worker secrets. Use one bare mailbox address per setting. The Worker adds the display name. Keep the public contact address independent.
+3. For an approved staging run, select `MAIL_MODE` of `resend` on staging only. Use synthetic input, verify one provider event and check actual receipt, spam placement, sender authentication, Bulgarian text, date and the Reply recipient. Check delivery, bounce and suppression events separately. Record only the outcome and reference. Restore `disabled` to stop mail.
+
+See [the email milestone](Plan.md#m5--inquiry-email-service) for remaining launch checks.

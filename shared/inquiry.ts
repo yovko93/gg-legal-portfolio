@@ -1,7 +1,18 @@
 export const serviceIds = ["appeal", "contract", "authority", "bidder"] as const;
 export const messageLimit = 2000;
 export const inquiryAction = "inquiry";
+export const previewPrefix = "local-preview:";
+
+export const uuidV4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export type ServiceId = (typeof serviceIds)[number];
+
+export function isLoopback(hostname: string) {
+  return ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
+}
+export function inquiryReference(submissionId: string): string {
+  if (!uuidV4.test(submissionId)) throw new Error("Invalid submission ID");
+  return submissionId.slice(0, 8).toUpperCase();
+}
 
 export function isService(value: string | undefined): value is ServiceId {
   return serviceIds.some((id) => id === value);
@@ -48,7 +59,8 @@ const lineBreak = /[\r\n\u0085\u2028\u2029]/;
 const localPart = /^[a-z0-9!#$%&'*+/=?^_`{|}~-]+$/i;
 const domainLabel = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
 
-function singleAddress(email: string): boolean {
+export function singleAddress(email: string): boolean {
+  if (email.length > 254 || lineBreak.test(email)) return false;
   const parts = email.split("@");
   if (parts.length !== 2) return false;
   const [local = "", domain = ""] = parts;

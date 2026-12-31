@@ -7,6 +7,11 @@ const turnstile = "https://challenges.cloudflare.com/**";
 const preview = "#request button[type=submit]";
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 
+function accept(route: Route) {
+  const reference = route.request().postDataJSON().submissionId.slice(0, 8).toUpperCase();
+  return route.fulfill({ status: 202, json: { reference } });
+}
+
 // Exercise the real lazy loader without contacting Cloudflare or using a configured key.
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -112,8 +117,8 @@ test("a pending send locks the draft and only the accepted service is cleared", 
     submissionId: expect.stringMatching(uuid),
   });
   expect(updated.submissionId).not.toBe(body.submissionId);
-  await requests[2]!.fulfill({ status: 202, json: { reference: "GG-12345" } });
-  await expect(page.locator("#success")).toContainText("GG-12345");
+  await accept(requests[2]!);
+  await expect(page.locator("#success")).toContainText(updated.submissionId.slice(0, 8).toUpperCase());
   await expect(page.locator("#success")).toBeVisible();
   await close.click();
 
@@ -135,7 +140,7 @@ test("verification loads only on send and can recover from a blocked script and 
   await page.route(turnstile, (route) => (++scripts === 1 ? route.abort() : route.fallback()));
   await page.route(endpoint, (route) => {
     posts++;
-    return route.fulfill({ status: 202, json: { reference: "GG-45678" } });
+    return accept(route);
   });
   await prepare(page);
   expect(scripts).toBe(0);
@@ -154,7 +159,7 @@ test("verification loads only on send and can recover from a blocked script and 
   expect(scripts).toBe(2);
   expect(posts).toBe(0);
   await send.click();
-  await expect(page.locator("#success")).toContainText("GG-45678");
+  await expect(page.locator("#success")).toContainText(/[A-F0-9]{8}/);
   expect(posts).toBe(1);
 });
 
@@ -200,7 +205,7 @@ test("a missing public key leaves the draft available without network activity",
 });
 
 test("accepting a service restores the unassigned draft on the next generic inquiry", async ({ page }) => {
-  await page.route(endpoint, (route) => route.fulfill({ status: 202, json: { reference: "GG-23456" } }));
+  await page.route(endpoint, accept);
   await page.goto("/");
   const open = page.locator("#home [data-ask]");
   const choice = page.locator("#choice");
@@ -236,7 +241,7 @@ test("a rate limit and an offline retry preserve the same submission ID until ac
     ids.push(route.request().postDataJSON().submissionId);
     if (ids.length === 1) return route.fulfill({ status: 429, headers: { "Retry-After": "3" } });
     if (ids.length === 2) return route.abort("internetdisconnected");
-    return route.fulfill({ status: 202, json: { reference: "GG-34567" } });
+    return accept(route);
   });
   await page.clock.install({ time: new Date("2030-01-01T09:00:00Z") });
   await prepare(page);
@@ -255,7 +260,7 @@ test("a rate limit and an offline retry preserve the same submission ID until ac
   await expect(page.locator("#failure-message")).toContainText("Не успяхме да потвърдим изпращането.");
   await expect(send).toHaveText("Опитайте отново");
   await send.click();
-  await expect(page.locator("#success")).toContainText("GG-34567");
+  await expect(page.locator("#success")).toContainText(ids[0]!.slice(0, 8).toUpperCase());
   expect(ids).toEqual([ids[0], ids[0], ids[0]]);
 });
 
@@ -290,7 +295,7 @@ for (const stage of ["review", "verification"]) {
   });
 }
 
-test("the local Worker returns 503 and keeps both direct contacts and the full draft available", async ({
+test("the local Worker refuses non-simulated mail and keeps contacts and the full draft available", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 568 });

@@ -4,7 +4,7 @@
 
 **Design baseline** · Approved Variant 2. The private prototype stays separate from the public source tree. Its light palette is the reference for the first visit.
 
-**Status** · M1 through M4 are implemented. Edit the [public content](appsettings.json) using the [editing guide](README.md#edit-website-content). The [public GitHub repository](https://github.com/yovko93/gg-legal-portfolio) uses `main` as its default branch. The [inquiry API](README.md#inquiry-api-and-protection) enforces origin, rate, input and Turnstile checks. Live credentials and delivery are still disabled. M5 connects the email service and verifies receipt.
+**Status** · M1 through M4 and the [local M5 simulation](README.md#try-the-inquiry-flow) are implemented. The [public GitHub repository](https://github.com/yovko93/gg-legal-portfolio) uses `main` as its default branch. The current scope is local simulation only. Remote sending remains disabled. Domain setup, credentials and actual inbox checks are pending. Edit [public content](appsettings.json) using the [editing guide](README.md#edit-website-content).
 
 ## 1. Architecture decision
 
@@ -118,7 +118,7 @@ npm run preview
 
 #### Request contract
 
-The browser submits the reviewed fields, a stable `submissionId` and a fresh `turnstileToken` on each confirmed attempt. A cancelled or failed challenge leaves the draft in the browser. The client never supplies a sender or recipient.
+For live delivery the browser submits the reviewed fields, a stable `submissionId` and a fresh `turnstileToken` on each confirmed attempt. A cancelled or failed challenge leaves the draft in the browser. The client never supplies a sender or recipient. Local simulation uses a fresh loopback-only marker in the verification field. Remote Workers reject it.
 
 Send JSON over HTTPS to `POST /api/inquiries`. Never place form values in URLs. Field limits below are project defaults.
 
@@ -152,19 +152,25 @@ Send JSON over HTTPS to `POST /api/inquiries`. Never place form values in URLs. 
 
 **Verification** · Local development and preview checks exercised the Worker, including a sixth attempt returning 429. Tests covered streamed bodies, mandatory names, rejected origins, wrong challenge hostnames and actions, expiry, cancellation, late responses, safe logs and simulated email acceptance. Local builds for staging and production included the public site key and excluded synthetic secret markers. Live Turnstile verification and mailbox receipt remain staging checks.
 
-**Delivery boundary** · Without a public site key the browser keeps the draft locally. The local Worker never contacts external providers. In staging and production, a valid request still receives HTTP 503 until the M5 adapter is connected. The adapter must pass its abort signal to the provider and keep the email payload stable on unchanged retries. The per-request response reference is separate from the submission ID.
+**Delivery boundary** · In the default local build, a loopback request can only invoke the simulator. Remote builds require a public site key, a verified challenge, explicit mail configuration and server secrets. Missing settings keep delivery disabled. A successful response and the email subject share a short reference. The full submission ID remains the retry key.
 
 ### M5 — Inquiry email service
 
+**Current scope** · Local simulation only. The Worker builds the notification and discards it without external network access. The browser displays a test reference and preserves the draft. The remote adapter is implemented and tested with mocked HTTPS responses. Staging and production remain disabled.
+
 **Launch requirement** · When a valid inquiry is submitted, send one notification to Georgi’s designated mailbox. A normal Reply in his mail client should address the visitor. A visitor confirmation email is outside v1.
 
-- [ ] **M5.1** Implement a fake for local development and CI using the M4 `InquiryEmailService.send(inquiry, signal)` interface. The production adapter calls the provider’s HTTPS API from the Worker.
+- [x] **M5.1** Implement a fake for local development and CI using the M4 `InquiryEmailService.send(inquiry, signal)` interface. The production adapter calls the provider’s HTTPS API from the Worker.
 - [ ] **M5.2** Configure a verified sending subdomain. Publish the exact SPF, DKIM and return-path records supplied by the provider. Review DMARC alignment and preserve the existing incoming mailbox’s MX records.
 - [ ] **M5.3** Use a sending-only key scoped to the domain. Store `RESEND_API_KEY` and `TURNSTILE_SECRET_KEY` as Worker secrets. Set `MAIL_FROM`, `INQUIRY_TO` and `ALLOWED_ORIGIN` on the server per environment. Only the public Turnstile site key belongs in the client.
-- [ ] **M5.4** Build the subject from an allowlisted Bulgarian service label and a short reference. Use plain text, keep the reply address separate from the sender and disable open/click tracking.
-- [ ] **M5.5** Send `Idempotency-Key: inquiry/<submissionId>`. Reuse the same email payload and key on uncertain retries within Resend’s 24-hour window. A fresh verification token must never change that payload. Do not retry blindly after the window.
-- [ ] **M5.6** Await provider acceptance and a valid message ID before returning success. Map timeouts, quota exhaustion and provider failures to safe errors. Check the provider’s event history for delivery, suppression and bounces.
+- [x] **M5.4** Build the subject from an allowlisted Bulgarian service label and a short reference. Use plain text and keep the reply address separate from the sender.
+  - [ ] Disable open and click tracking in the verified sending domain settings before live tests.
+- [x] **M5.5** Send `Idempotency-Key: inquiry/<submissionId>`. Reuse the same email payload and key on uncertain retries within Resend’s 24-hour window. A fresh verification token must never change that payload. Do not retry blindly after the window.
+- [x] **M5.6** Await provider acceptance and a valid message ID before returning success. Map timeouts, quota exhaustion and provider failures to safe errors.
+  - [ ] Check the provider’s event history for delivery, suppression and bounces after an approved staging send.
 - [ ] **M5.7** Send a synthetic inquiry to an approved staging inbox. Check actual receipt, Bulgarian text, date, spam placement, sender authentication and the Reply recipient. Keep real customer information out of testing.
+
+**Local verification** · Tests cover all four Bulgarian messages, single-recipient routing, the Reply address, aborts, bad receipts, quota exhaustion and a simulated lost response. An unchanged retry with a new challenge kept the same payload and key. The mock provider recorded one delivery. Browser checks cover double clicks, the local test notice, draft preservation and blocking stale retries. The retry window is tracked only while the page is open.
 
 #### Example notification
 
@@ -220,7 +226,7 @@ Subject: Ново запитване — Договори · 73A1F209
 
 | Needed | Responsible party | Timing |
 | --- | --- | --- |
-| Chosen domain and access to DNS | Owner or domain administrator | Begin in M1, required for M5 |
+| Chosen domain and access to DNS | Owner or domain administrator | Required for live M5 testing |
 | Approved test recipient and actual destination mailbox | Georgi | Before any live mail test |
 | Public email, phone, title and final text | Georgi | M6 |
 | Data location, retention, privacy notice and provider acceptance | Practice owner | Before handling live inquiries |
@@ -230,7 +236,7 @@ The first review covers both themes and all four service examples in the new rep
 
 ## 4. Technical references
 
-Checked on 30 December 2026. Recheck provider terms, quotas and documentation before launch.
+Initial review on 30 December 2026. Resend documentation rechecked on 31 December 2026. Recheck provider terms, quotas and documentation before launch.
 
 - [Vite project setup](https://vite.dev/guide/) and [Cloudflare Vite integration](https://developers.cloudflare.com/workers/vite-plugin/get-started/)
 - [Static asset routing](https://developers.cloudflare.com/workers/static-assets/binding/), [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) and [Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
