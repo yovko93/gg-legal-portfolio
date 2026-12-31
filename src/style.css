@@ -781,6 +781,27 @@ details p {
   color: var(--teal);
   margin-top: 8px;
 }
+.privacy-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 6px;
+  width: fit-content;
+  min-height: 44px;
+  margin-top: 8px;
+  font-size: 0.875rem;
+  color: var(--body);
+}
+.privacy-link span {
+  color: var(--teal);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#review .privacy-link {
+  margin-inline: auto;
+  justify-content: center;
+}
 
 /* Example and inquiry dialogs */
 html:has(dialog[open]) {
@@ -1041,7 +1062,7 @@ select {
   border-radius: 0 12px 12px 0;
   font-size: 0.94rem;
 }
-#send-error {
+#review[data-direct-only="false"] #send-error {
   border-left-color: var(--error);
 }
 .direct-contact {

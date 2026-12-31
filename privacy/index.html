@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="bg" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f6fbf9" />
+    <meta name="description" content="{{seoDescription}}" />
+    <title>{{seoTitle}}</title>
+    {{searchMetadata}}
+    <link rel="icon" href="/assets/mark.svg" type="image/svg+xml" />
+    <link rel="preload" as="font" type="font/woff" crossorigin href="/assets/manrope-700Bold.woff" />
+    <link rel="preload" as="font" type="font/woff" crossorigin href="/assets/manrope-400Regular.woff" />
+    {{themeScript}}
+    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/privacy.css" />
+    <script type="module">
+      import { initTheme } from "/src/theme.ts";
+      initTheme(document.getElementById("theme-toggle"));
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#notice">Към съдържанието</a>
+    <header>
+      <div class="wrap bar">
+        <a class="brand{{brandModifier}}" href="/" aria-label="{{name}} {{profession}} — начало">
+          <img src="/assets/mark.svg" width="41" height="41" alt="" />
+          <b>{{name}}</b>
+          <span>{{profession}}</span>
+        </a>
+        <div class="bar-actions">
+          {{themeToggle}}
+          <a class="button contact-link" href="/" aria-label="Към началото">
+            <svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12H3m8-8-8 8 8 8" /></svg>
+            <span>Към началото</span>
+          </a>
+        </div>
+      </div>
+    </header>
+    <main id="notice">
+      <div class="notice-intro">
+        <div class="wrap">
+          <p class="eyebrow">{{privacyStatus}}</p>
+          <h1>{{privacyTitle}}</h1>
+          <p>{{privacySummary}}</p>
+        </div>
+      </div>
+      <div class="wrap notice-layout">
+        <div class="notice-index" role="navigation" aria-label="На тази страница">
+          <strong>На тази страница</strong>
+          <ol>{{privacyLinks}}</ol>
+        </div>
+        <div class="notice-body">
+          {{privacySections}}
+          <div class="notice-contact">
+            {{privacyContact}}
+            <p>
+              Ако смятате, че правата ви са нарушени, можете да подадете жалба до
+              <a href="https://cpdp.bg/" rel="noreferrer">Комисията за защита на личните данни</a>.
+            </p>
+          </div>
+          <a class="button outline" href="/">Към началната страница</a>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>

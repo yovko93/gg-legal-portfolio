@@ -49,12 +49,35 @@ describe("Worker routes", () => {
   it("returns JSON for unknown API routes", async () => {
     const response = await exports.default.fetch(origin + "/api/missing");
     expect(response.status).toBe(404);
+    expect(response.headers.get("Content-Type")).toContain("application/json");
     expect(await response.json()).toEqual({ error: "not_found" });
   });
 
-  it("returns a real 404 for an unknown page", async () => {
-    const response = await exports.default.fetch(origin + "/missing");
+  it("keeps the JSON content type for HEAD on an unknown API route", async () => {
+    const response = await exports.default.fetch(origin + "/api/missing", { method: "HEAD" });
     expect(response.status).toBe(404);
-    expect(response.headers.get("Content-Type")).toContain("text/plain");
+    expect(response.headers.get("Content-Type")).toContain("application/json");
+    expect(await response.text()).toBe("");
+  });
+
+  it("offers navigation on a Bulgarian 404 page without reflecting the requested URL", async () => {
+    const response = await exports.default.fetch(origin + "/nested/missing?foo=bar");
+    expect(response.status).toBe(404);
+    expect(response.headers.get("Content-Type")).toBe("text/html; charset=utf-8");
+    expect(response.headers.get("X-Robots-Tag")).toBe("noindex");
+    const html = await response.text();
+    expect(html).toContain('<html lang="bg">');
+    expect(html).toContain("<h1>Страницата не е намерена</h1>");
+    expect(html).toContain('href="/"');
+    expect(html).toContain('href="/#contact"');
+    expect(html).not.toMatch(/<script|nested|foo=bar/);
+  });
+
+  it("returns 404 headers without a body for HEAD on an unknown page", async () => {
+    const response = await exports.default.fetch(origin + "/missing", { method: "HEAD" });
+    expect(response.status).toBe(404);
+    expect(response.headers.get("Content-Type")).toBe("text/html; charset=utf-8");
+    expect(response.headers.get("X-Robots-Tag")).toBe("noindex");
+    expect(await response.text()).toBe("");
   });
 });

@@ -1,0 +1,10 @@
+<script>
+  // Apply the visitor's choice before the first paint. Only the theme is persistent.
+  try {
+    if (localStorage.getItem("gg-theme") === "dark") {
+      document.documentElement.dataset.theme = "dark";
+    }
+  } catch {
+    /* Storage may be unavailable. Keep the approved light palette. */
+  }
+</script>

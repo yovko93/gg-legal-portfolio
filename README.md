@@ -2,7 +2,7 @@
 
 Bulgarian legal services portfolio for Georgi. [Plan.md](Plan.md) tracks the work from the approved design through launch.
 
-**M5 · Local simulation** · The approved Variant 2 uses Vite, TypeScript and Cloudflare Workers. The default local build creates a Bulgarian plain-text notification in memory and discards it. Staging and production mail remain disabled. No email account, DNS changes or secrets are needed for simulation.
+**M6 · Content review** · The approved Variant 2 uses Vite, TypeScript and Cloudflare Workers. The local site includes a [draft privacy notice](#review-the-privacy-notice) and the M5 email simulation. Staging and production mail remain disabled. No email account, DNS changes or secrets are needed for simulation.
 
 The first visit uses the original light design. The moon/sun button switches the whole page, menu and dialogs. Only the theme choice is saved in local storage. With blocked storage, the switch works until reload. Inquiry drafts are held in memory per service and disappear on reload.
 
@@ -30,9 +30,10 @@ Edit [appsettings.json](appsettings.json) in the repository root. You can use th
 | `process` | “Как работя” heading, navigation label, steps and button. Add, remove or move whole objects in `steps`. Keep at least one step. |
 | `faq` | Heading, questions, answers, display order and visibility. |
 | `contact` | Section heading, description, contact block title, email and phone. A numeric phone creates a call link. The masked sample stays plain text. |
-| `seo` | Browser title and meta description. |
+| `privacy` | Draft status, page title, description, introduction and ordered sections. Each section has a heading and one or more plain-text paragraphs. The contents list follows the same order. |
+| `seo` | Home title and description. Leave `origin` blank until the public HTTPS domain is confirmed. |
 
-In `hero.description`, `seo.title` and `seo.description`, use `{name}`, `{profession}` or `{professionLower}` to reuse profile values. The last placeholder uses lowercase. You can also write out those fields in full. Keep brand and navigation labels short for small screens.
+In `hero.description`, `seo.title`, `seo.description`, the privacy description, summary and paragraphs, use `{name}`, `{profession}` or `{professionLower}` to reuse profile values. The last placeholder uses lowercase. You can also write out those fields in full. Keep brand and navigation labels short for small screens.
 
 To add a question, insert another object in `faq.items`. Separate adjacent objects with a comma.
 
@@ -49,6 +50,21 @@ Move the object to change its position, delete it to remove the question or set 
 **All settings are public**, including disabled questions in Git history. Keep credentials, private correspondence and the actual inquiry routing settings out of this file. Changing `contact.email` changes the public link only. The Worker will use `INQUIRY_TO` for delivery.
 
 Run `npm run check:content` after installing dependencies to locate invalid fields. Preview changes with `npm run dev` and check both themes. Submit the edit through a pull request. Vite generates the HTML during the build, so the hosted page changes after the updated build is deployed. Automated deployment is still planned.
+
+## Review the privacy notice
+
+Start the [local site](#run-locally) and open **Поверителност** in the contact section or the final inquiry review. The notice opens at `/privacy/` in a separate tab. Close that tab to return to the original draft. Both pages work as static HTML for reading and share the theme preference. The notice does not load the inquiry code, analytics or a verification widget.
+
+The owner confirmed the name, profession, portrait and four services. The phone and email are still examples. The Bulgarian notice describes the local simulation and identifies outstanding decisions. It is a draft for review.
+
+Before receiving real inquiries, the practice should replace the draft in [appsettings.json](appsettings.json) and review the actual arrangements.
+
+- Identify the controller and the contact for rights requests. Confirm whether the public email can receive these requests. The reviewed notice uses `contact.email`.
+- Record the purpose and legal basis for each use, including inquiry handling and abuse prevention. Describe mandatory and optional fields, recipients, applicable rights and how to complain.
+- Check the hosting, verification, delivery and mailbox providers. Record processing locations, retention and any transfers outside the EEA and applicable safeguards.
+- Decide who may read mail, how access is granted and revoked, and how to secure accounts. Set retention and deletion procedures for inbox, sent items, trash, backups, logs and provider copies. Assign a person to handle requests and check deletion.
+
+Review the [Bulgarian GDPR text](https://eur-lex.europa.eu/eli/reg/2016/679/oj?locale=BG) and [Bulgarian data protection authority](https://cpdp.bg/) with the practice. After approval, update the summary and sections and set `privacy.draft` to `false`.
 
 ## Run locally
 
@@ -85,13 +101,16 @@ npm run preview
 
 To test the built site, leave the preview running and set `$env:BASE_URL` to its local origin in another PowerShell window. Run `npm run test:e2e` there and clear the override with `Remove-Item Env:BASE_URL`. Use only synthetic data. To use an existing compatible Chromium binary, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to the full executable path.
 
-| Request | Expected local result in M5 |
+| Request | Expected local result in M6 |
 | --- | --- |
 | `GET /` | 200 and Variant 2 in Bulgarian |
+| `GET /privacy/` | 200 and the full Bulgarian notice with its own title, description and theme switch |
+| `GET /robots.txt` | 200 with a rule for API paths and no local sitemap |
+| `GET /sitemap.xml` | 404 until a named production build with reviewed content |
 | `GET /api/health` | 200 with a JSON status and the configured mail mode |
 | `POST /api/inquiries` | 200 with a simulation marker and a reference for a valid local test. A non-simulated send is unavailable. |
 | `GET /api/missing` | 404 with JSON |
-| `GET /missing` | 404 without a redirect to the homepage |
+| `GET /missing` | Bulgarian 404 page with links to the homepage and contacts |
 
 ## Inquiry API and protection
 
@@ -119,7 +138,7 @@ Every inquiry response uses JSON, `Cache-Control: no-store` and a reference. Suc
 ## Structure
 
 - [appsettings.json](appsettings.json) supplies public content. [build/](build/) contains the Zod schema, HTML renderer and content tests.
-- [index.html](index.html) and [src/](src/) contain the page template, responsive styles, theme switch, navigation and dialogs.
+- [index.html](index.html), [privacy/index.html](privacy/index.html) and [src/](src/) contain the two templates, responsive styles, theme switch, navigation and dialogs.
 - [shared/inquiry.ts](shared/inquiry.ts) defines service IDs, field types, Sofia date handling and validation without DOM or Worker dependencies.
 - [src/inquiry.ts](src/inquiry.ts) manages form steps and in-memory drafts. [src/submission.ts](src/submission.ts) handles request IDs, the same-origin POST and safe responses. [src/turnstile.ts](src/turnstile.ts) owns the widget lifecycle.
 - [public/assets/](public/assets/) contains the two WebP images, logo, Manrope fonts and their [font license](public/assets/manrope-license.txt).
@@ -152,6 +171,14 @@ npm run preview
 ```
 
 Build again without `CLOUDFLARE_ENV` to restore local output. Vite uses simulated request metadata and local bindings. The Worker inspector is disabled to avoid probing host interfaces.
+
+### Search and publication
+
+The default `npm run build` creates an optimized local preview. Local and staging HTML include `noindex, nofollow`. The robots file excludes the API and allows crawlers to read the page directives. There is no sitemap or guessed canonical URL in previews. Staging disables both the public Workers subdomain and preview URLs. Before adding a staging route, protect it with an access policy and verify that signed-out visitors cannot reach either HTML page or the API. Search directives alone do not control access.
+
+An explicit `CLOUDFLARE_ENV=production` build stops while launch content is outstanding. Replace the sample contact heading, email and phone. Set `seo.origin` to the final HTTPS origin without a trailing slash, credentials, path, query or fragment. Review the notice as described above. The build catches the supplied sample values and test wording. Human approval is still required.
+
+The production build adds canonical and social URLs, references the existing desk image and lists only `/` and `/privacy/` in the sitemap. With mail disabled or no public verification key, production review offers the public email and phone alongside the copy action. Changing public content does not enable email. Keep the Worker’s `ALLOWED_ORIGIN` aligned with the approved site before enabling delivery.
 
 ## Email and secrets
 
