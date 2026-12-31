@@ -2,7 +2,7 @@
 
 Bulgarian legal services portfolio for Georgi. [Plan.md](Plan.md) tracks the work from the approved design through launch.
 
-**M6 · Content review** · The approved Variant 2 uses Vite, TypeScript and Cloudflare Workers. The local site includes a [draft privacy notice](#review-the-privacy-notice) and the M5 email simulation. Staging and production mail remain disabled. No email account, DNS changes or secrets are needed for simulation.
+**M7 · Testing and release checks** · The approved Variant 2 uses Vite, TypeScript and Cloudflare Workers. The local site includes a [draft privacy notice](#review-the-privacy-notice) and the M5 email simulation. [Release checks](#automated-release-checks) run without email, DNS changes or secrets. Staging and production mail remain disabled.
 
 The first visit uses the original light design. The moon/sun button switches the whole page, menu and dialogs. Only the theme choice is saved in local storage. With blocked storage, the switch works until reload. Inquiry drafts are held in memory per service and disappear on reload.
 
@@ -87,10 +87,11 @@ Open the local URL printed by Vite. Check the Worker separately at `/api/health`
 | `npm run test:e2e` | Run Chromium tests for layouts, themes, navigation, drafts, submission and recovery. Use a loopback URL only. |
 | `npm run build` | Type-check and build the static client and Worker in `dist/`. |
 | `npm run preview` | Serve the last build locally. Run the build first. |
+| `npm run check:release` | Run unit and Worker tests, the type-checked build, development tests and isolated browser checks of built environments. |
 
 ### Verify a change
 
-Install the Playwright browser once with `npx playwright install chromium`. The browser tests start an isolated Vite server on port 5188 by default.
+Install Chromium with `npx playwright install chromium` for focused development checks. The browser tests start an isolated Vite server on port 5188 by default.
 
 ```powershell
 npm test
@@ -111,6 +112,41 @@ To test the built site, leave the preview running and set `$env:BASE_URL` to its
 | `POST /api/inquiries` | 200 with a simulation marker and a reference for a valid local test. A non-simulated send is unavailable. |
 | `GET /api/missing` | 404 with JSON |
 | `GET /missing` | Bulgarian 404 page with links to the homepage and contacts |
+
+## Automated release checks
+
+Start from a clean checkout with the pinned Node.js and npm versions. Leave `BASE_URL` and `CLOUDFLARE_ENV` unset. Keep Cloudflare and mail credentials out of the test environment.
+
+```powershell
+npm ci
+npx playwright install chromium firefox
+npm run check:release
+```
+
+The [release workflow](.github/workflows/release-checks.yml) runs the **Portfolio checks** job on pull requests targeting `main`, pushes to `main` and manual dispatch. The job has read-only repository access. It does not deploy, use provider secrets or upload test artifacts. To enforce a successful run at merge time, the repository ruleset for `main` must require this check.
+
+| Step | What it checks |
+| --- | --- |
+| Unit and Worker tests | Input boundaries, Sofia dates, validation, challenge expiry, timeouts, rate limiting, simulated delivery, retries and log redaction |
+| TypeScript and build | Public settings, generated bindings, strict type checks, both HTML pages, static assets and Worker bundle |
+| Development server | Chromium navigation, dialogs, mobile layout, form lifecycle and accessibility |
+| Built local preview | The full browser suite in Chromium and Firefox, including a real POST to the local simulator. Each engine starts a new server with independent rate counters. |
+| Isolated staging build | Disabled delivery and public preview routes, search exclusion, local assets, response headers, intercepted Turnstile script and iframe |
+| Isolated production build | Temporary synthetic contacts and notice, canonical URLs, sitemap and direct contact fallback with delivery disabled |
+
+The [release runner](build/check-release.ts) creates temporary subdirectories for the two named builds, removes them on completion and keeps the original build in `dist/`. The production fixture exercises the release path without approving the public content or changing the M6 publication checks. Do not deploy the fixture.
+
+Playwright uses loopback HTTP only. Provider requests are intercepted in memory. An unhandled off-site browser request fails the test. Traces, screenshots, videos and retained failure output are disabled. Use only synthetic inquiries and keep any manual screenshots free of form values.
+
+The built site uses Cloudflare Static Assets `_headers` rules. The Worker sets its own headers on API responses and missing pages. The content security policy allows local assets, the exact early theme script by hash and the Turnstile script and frame origin. The form only posts to its own origin. Firefox requires an explicit request referrer policy here so the Worker can verify the origin. No page path or query accompanies the POST.
+
+### Checks before launch
+
+Record a date, build commit, test environment and pass or fail for each manual check in the [release checklist](Plan.md#manual-release-checks). Keep mailbox addresses, inquiry text, tokens and message screenshots out of evidence.
+
+1. Compare desktop and mobile layouts against the approved design. Use a physical phone for the mobile menu, focus, on-screen keyboard, review, privacy tab, draft restoration and both themes.
+2. On the access-controlled staging site, confirm signed-out restrictions, then inspect response headers and asset requests while authorized. Confirm the real Turnstile widget renders, can be cancelled and can pass verification under the deployed policy.
+3. Keep the approved inbox exercise separate. Follow [staging verification](#future-staging-verification) only after M5 approval. Record receipt and Reply routing independently of provider acceptance.
 
 ## Inquiry API and protection
 

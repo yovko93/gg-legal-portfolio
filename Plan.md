@@ -4,7 +4,7 @@
 
 **Design baseline** · Approved Variant 2. The private prototype stays separate from the public source tree. Its light palette is the reference for the first visit.
 
-**Status** · M1 through M4 and the [local M5 simulation](README.md#try-the-inquiry-flow) are implemented. M6 is in review. The [public GitHub repository](https://github.com/yovko93/gg-legal-portfolio) uses `main` as its default branch. Remote sending remains disabled. Public contacts, the domain, privacy approval and live checks are outstanding. Edit [public content](appsettings.json) using the [editing guide](README.md#edit-website-content).
+**Status** · M1 through M4 and the [local M5 simulation](README.md#try-the-inquiry-flow) are implemented. M6 content is in review. M7 adds [automated release checks](README.md#automated-release-checks) for pull requests to `main`. Remote sending remains disabled. Public contacts, the domain, privacy approval and [manual checks](#manual-release-checks) are outstanding. Edit [public content](appsettings.json) using the [editing guide](README.md#edit-website-content).
 
 ## 1. Architecture decision
 
@@ -90,7 +90,7 @@ npm run preview
 
 **Acceptance** · The approved desktop and mobile layouts remain recognisable. No text or control is clipped. Each service opens its own example and selects the corresponding inquiry type. A first visit uses the approved light palette. Selecting dark survives a reload when the browser permits storage.
 
-**Verification** · Chromium layout checks cover both themes at all seven widths, keyboard navigation, focus restoration, blocked storage and reflow at the effective viewport of 200% zoom. Physical device and second-engine checks remain in M7.
+**Verification** · Chromium layout checks cover both themes at all seven widths, keyboard navigation, focus restoration, blocked storage and reflow at the effective viewport of 200% zoom. M7 adds Firefox coverage. A physical phone check remains open.
 
 ### M2.1 — Configurable website content
 
@@ -214,13 +214,33 @@ Subject: Ново запитване — Договори · 73A1F209
 
 ### M7 — Testing and release checks
 
-- [ ] **M7.1** Unit-test all four service mappings, empty messages, Bulgarian characters, 2,000/2,001 character boundaries, malformed emails, impossible dates and midnight in Sofia.
-- [ ] **M7.2** Test the Worker with simulated Siteverify and mail responses. Cover rejection, expiry, throttling, quota exhaustion, delayed replies, connectivity loss, idempotency and redaction.
-- [ ] **M7.3** Run Playwright flows for navigation, each service, draft isolation, edit, copy, send, retry, keyboard focus and the mobile menu. Use synthetic data and fake email in CI.
-- [ ] **M7.4** Compare desktop and mobile screenshots against Variant 2. Verify visible focus, contrast and theme persistence in light and dark modes, including the final inquiry and privacy screens. Test on a phone and in a second browser engine before release.
-- [ ] **M7.5** Require a clean install, type check, tests and production build for pull requests. Check asset paths, both HTML pages, security headers and the Turnstile content security policy in staging.
+- [x] **M7.1** Unit-test all four service mappings, empty messages, Bulgarian characters, 2,000/2,001 character boundaries, malformed emails, impossible dates and midnight in Sofia in winter and summer.
+- [x] **M7.2** Test the Worker with simulated Siteverify and mail responses. Cover rejection, expiry, throttling, quota exhaustion, delayed replies, connectivity loss, idempotency and redaction.
+- [x] **M7.3** Run Playwright flows for navigation, each service, draft isolation, edit, copy, send, retry, keyboard focus and the mobile menu. Use synthetic data and fake email in CI.
+- [ ] **M7.4** Check the design and interaction on desktop and mobile.
+  - [x] Compare screenshots against Variant 2. Services through FAQ matched at 390 and 1440 CSS pixels. At 320 pixels the longer name adds one line to the introduction. Keep the approved theme control, privacy links and footer removal.
+  - [x] Verify visible keyboard focus, contrast and saved theme on both pages, including the form and final review. Check the header around the 900-pixel navigation breakpoint.
+  - [x] Run the built local site in Chromium and Firefox. Verify that the form sends the correct origin without disclosing the page path or query.
+  - [ ] Complete the physical phone check before release.
+- [ ] **M7.5** Require a clean install, type check, tests and production build on pull requests. Verify the deployed staging site separately.
+  - [x] Add a read-only [GitHub Actions workflow](.github/workflows/release-checks.yml) with pinned actions, Node.js, npm and the lockfile. Run `npm run check:release` without deployment or live mail.
+  - [x] Inspect both pages, assets and response headers in local staging and production builds. Load the intercepted challenge script and frame under the built policy. Exercise the production path with synthetic content in a separate directory.
+  - [ ] Require **Portfolio checks** in the repository rules for `main`.
+  - [ ] Check the protected staging route with the real Turnstile configuration.
+
+**Local verification** · A clean install passed the type check, all 82 unit and Worker tests and 118 browser test executions. Chromium ran 36 development checks and both Chromium and Firefox ran 38 local preview checks each. The isolated staging and production builds passed three Chromium checks each.
 
 **Acceptance** · All critical checks pass. PRs cannot send real mail. The staging inbox test is recorded separately from automated tests, with no private message content in CI artifacts.
+
+#### Manual release checks
+
+Record only the date, build commit, environment and outcome. Keep personal information, addresses, tokens and message contents out of the evidence.
+
+| Check | Evidence needed | Status |
+| --- | --- | --- |
+| Physical phone | Phone and browser, both themes, keyboard, menu, inquiry review and draft after closing the privacy tab | Pending |
+| Protected staging | Signed-out restriction, both pages and assets, security headers, real Turnstile challenge, cancellation and server verification | Pending setup |
+| M5 staging inbox | Approved synthetic send, one receipt, sender authentication, Bulgarian text, date, spam placement and Reply recipient | Deferred by owner. Local simulation only |
 
 ### M8 — Production launch and support
 

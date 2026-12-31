@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { readSettings } from "../build/settings.ts";
 
 const { privacy, profile } = readSettings();
@@ -24,10 +24,10 @@ test.describe("Public pages without JavaScript", () => {
     await expect(notice.locator("#theme-toggle")).toBeHidden();
     await expect(notice.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
     await expect(notice.locator('link[rel="canonical"]')).toHaveCount(0);
-    const rules = await request.get("/robots.txt");
+    const rules = await request.get("/robots.txt", { maxRedirects: 0 });
     expect(rules.status()).toBe(200);
     expect(await rules.text()).toBe("User-agent: *\nDisallow: /api/\n");
-    expect((await request.get("/sitemap.xml")).status()).toBe(404);
+    expect((await request.get("/sitemap.xml", { maxRedirects: 0 })).status()).toBe(404);
   });
 
   test("unknown pages offer a way back while unknown API paths stay JSON", async ({ page, request }) => {
@@ -36,7 +36,7 @@ test.describe("Public pages without JavaScript", () => {
     await expect(page.locator("h1")).toHaveText("Страницата не е намерена");
     await page.getByRole("link", { name: "Контакти" }).click();
     await expect(page).toHaveURL(/\/#contact$/);
-    const api = await request.get("/api/missing");
+    const api = await request.get("/api/missing", { maxRedirects: 0 });
     expect(api.status()).toBe(404);
     expect(await api.json()).toEqual({ error: "not_found" });
   });

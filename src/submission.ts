@@ -51,6 +51,9 @@ export async function sendInquiry(submission: Submission, turnstileToken: string
     const response = await fetch("/api/inquiries", {
       method: "POST",
       mode: "same-origin",
+      // Firefox otherwise sends Origin: null under the site's no-referrer policy.
+      // Send only the origin to our own endpoint, never the page path or query.
+      referrerPolicy: "strict-origin",
       redirect: "error",
       cache: "no-store",
       headers: { "Content-Type": "application/json" },

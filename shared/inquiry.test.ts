@@ -1,11 +1,10 @@
-import { describe, expect, it } from "vitest";
-import { isService, todayInSofia, validateInquiry, type InquiryFields } from "./inquiry";
+import { describe, expect, it, vi } from "vitest";
+import { isService, validateInquiry, type InquiryFields } from "./inquiry";
+
+const fields = { service: "appeal", email: "test@example.org", name: "Ива", message: "Тест", deadline: "" };
 
 function check(overrides: Partial<InquiryFields>) {
-  return validateInquiry(
-    { service: "appeal", email: "test@example.org", name: "Ива", message: "Тест", deadline: "", ...overrides },
-    "2028-02-28",
-  );
+  return validateInquiry({ ...fields, ...overrides }, "2028-02-28");
 }
 
 describe("Visitor inquiry validation", () => {
@@ -63,7 +62,7 @@ describe("Visitor inquiry validation", () => {
     expect(check({ name: "Тест\nИме" })).toMatchObject({ ok: false, field: "name" });
   });
 
-  it("checks trimmed limits and requires a non-blank message", () => {
+  it("checks trimmed limits", () => {
     const email = "a".repeat(64) + "@" + ("b".repeat(61) + ".").repeat(3) + "org";
     const name = "А".repeat(100);
     const message = "Я".repeat(2000);
@@ -72,11 +71,16 @@ describe("Visitor inquiry validation", () => {
     expect(check({ email: email + "a" })).toMatchObject({ ok: false, field: "email" });
     expect(check({ name: name + "а" })).toMatchObject({ ok: false, field: "name" });
     expect(check({ message: message + "а" })).toMatchObject({ ok: false, field: "message" });
-    expect(check({ message: " \n " })).toMatchObject({
-      ok: false,
-      field: "message",
-      error: "Опишете накратко задачата.",
-    });
+  });
+
+  it("rejects empty and whitespace-only messages", () => {
+    for (const message of ["", " \n ", "\t\u00a0"]) {
+      expect(check({ message })).toEqual({
+        ok: false,
+        field: "message",
+        error: "Опишете накратко задачата.",
+      });
+    }
   });
 
   it("accepts a leap day and rejects past, malformed and impossible dates", () => {
@@ -86,10 +90,19 @@ describe("Visitor inquiry validation", () => {
     }
   });
 
-  it("changes the date at Sofia midnight in winter and summer", () => {
-    expect(todayInSofia(new Date("2027-12-31T21:59:59Z"))).toBe("2027-12-31");
-    expect(todayInSofia(new Date("2027-12-31T22:00:00Z"))).toBe("2028-01-01");
-    expect(todayInSofia(new Date("2028-06-30T20:59:59Z"))).toBe("2028-06-30");
-    expect(todayInSofia(new Date("2028-06-30T21:00:00Z"))).toBe("2028-07-01");
+  it.each([
+    ["2027-12-31", "2027-12-31T22:00:00Z", "2028-01-01"],
+    ["2028-06-30", "2028-06-30T21:00:00Z", "2028-07-01"],
+  ])("expires a %s deadline at exactly midnight in Sofia", (deadline, midnight, tomorrow) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(Date.parse(midnight) - 1);
+      expect(validateInquiry({ ...fields, deadline }).ok).toBe(true);
+      vi.setSystemTime(Date.parse(midnight));
+      expect(validateInquiry({ ...fields, deadline })).toMatchObject({ ok: false, field: "deadline" });
+      expect(validateInquiry({ ...fields, deadline: tomorrow }).ok).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

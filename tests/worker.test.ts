@@ -4,6 +4,20 @@ import { describe, expect, it } from "vitest";
 const origin = "https://portfolio.example";
 
 describe("Worker routes", () => {
+  it.each(["/api/health", "/api/inquiries", "/api/missing", "/missing"])(
+    "sets defensive headers on Worker responses at %s",
+    async (path) => {
+      const { headers } = await exports.default.fetch(origin + path);
+      expect(headers.get("X-Content-Type-Options")).toBe("nosniff");
+      expect(headers.get("X-Frame-Options")).toBe("DENY");
+      expect(headers.get("Referrer-Policy")).toBe("no-referrer");
+      expect(headers.get("X-Robots-Tag")).toBe("noindex");
+      const policy = headers.get("Content-Security-Policy");
+      expect(policy).toContain("default-src 'none'");
+      expect(policy).toContain("frame-ancestors 'none'");
+      expect(policy).not.toMatch(/unsafe-|challenges\.cloudflare\.com/);
+    },
+  );
   it("reports local health without exposing configuration secrets", async () => {
     const response = await exports.default.fetch(origin + "/api/health");
     expect(response.status).toBe(200);

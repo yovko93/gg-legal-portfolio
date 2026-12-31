@@ -2,6 +2,7 @@ import { resolve } from "node:path";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { defineConfig, normalizePath } from "vite";
 import { renderPage } from "./build/render.ts";
+import { staticHeaders } from "./build/headers.ts";
 import { publicationOrigin, robots, sitemap } from "./build/search.ts";
 import { readSettings } from "./build/settings.ts";
 
@@ -44,6 +45,7 @@ export default defineConfig({
       },
       generateBundle() {
         if (this.environment.name !== "client") return;
+        this.emitFile({ type: "asset", fileName: "_headers", source: staticHeaders() });
         this.emitFile({ type: "asset", fileName: "robots.txt", source: robots(origin) });
         const xml = sitemap(origin);
         if (xml) this.emitFile({ type: "asset", fileName: "sitemap.xml", source: xml });
