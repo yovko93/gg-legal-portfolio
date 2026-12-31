@@ -10,7 +10,7 @@ The first visit uses the original light design. The moon/sun button switches the
 
 Use synthetic data only. Open “Направете запитване” or choose an example on a service card.
 
-1. Select the service, enter a reply email and describe the request. Name and deadline are optional. A deadline must be today or later in Sofia.
+1. Select a service, enter a reply email and your name, and describe the request. The deadline is optional. If provided, it must be today or later in Sofia.
 2. Select “Преглед на запитването”. Review, copy and edit are local actions. Switching services restores the corresponding draft. Closing the dialog retains it until reload.
 3. Only “Изпрати запитването” posts JSON to `/api/inquiries`. The dialog blocks edits and duplicate sends while waiting, with a 15-second request timeout.
 4. On failure, copy the text, edit the draft or retry. A retry of the same normalized fields reuses the submission ID. A changed request gets a new ID. The form respects `Retry-After` on HTTP 429 and never retries automatically.
@@ -23,7 +23,7 @@ Edit [appsettings.json](appsettings.json) in the repository root. You can use th
 
 | Setting | What changes |
 | --- | --- |
-| `profile.name`, `profile.profession` | Header, footer, portrait description and seal. The name also appears in the draft greeting. |
+| `profile.name`, `profile.profession` | Header, portrait description and seal. The name also appears in the draft greeting. |
 | `hero` | Intro, both headline lines and button labels. The last word of `highlightedTitle` gets the gold underline. `inquiryLabel` also labels the contact button. |
 | `services.items` | Each card and its example. Keep the four IDs `appeal`, `contract`, `authority` and `bidder`. Edit `name` and `summary` for the card, `question`, `result` and `materials` for the example, `tip` for the input hint and `description` for the draft. |
 | `process` | “Как работя” heading, navigation label, steps and button. Add, remove or move whole objects in `steps`. Keep at least one step. |
@@ -43,7 +43,7 @@ To add a question, insert another object in `faq.items`. Separate adjacent objec
 }
 ```
 
-Move the object to change its position, delete it to remove the question or set its `enabled` to `false` to hide it. Set `faq.enabled` to `false` to hide the whole section. The section and both navigation links disappear when there are no active questions.
+Move the object to change its position, delete it to remove the question or set its `enabled` to `false` to hide it. Set `faq.enabled` to `false` to hide the whole section. The section and its header link disappear when there are no active questions.
 
 **All settings are public**, including disabled questions in Git history. Keep credentials, private correspondence and the actual inquiry routing settings out of this file. Changing `contact.email` changes the public link only. The Worker will use `INQUIRY_TO` for delivery.
 

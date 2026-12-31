@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Inquiry } from "../shared/inquiry";
 import { prepareSubmission, sendInquiry } from "./submission";
 
-const inquiry: Inquiry = { service: "appeal", email: "test@example.org", message: "Тест" };
+const inquiry: Inquiry = { service: "appeal", email: "test@example.org", name: "Ива", message: "Тест" };
 
 afterEach(() => {
   vi.unstubAllGlobals();

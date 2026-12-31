@@ -16,7 +16,7 @@ describe("Public content", () => {
     const page = renderPage(html, parseSettings(data));
     expect(page).toContain("<title>Ива &amp; &quot;Ко&quot; | ЮРИСТ</title>");
     expect(page).toContain('content="Ива &amp; &quot;Ко&quot;, юрист"');
-    expect(page.match(/aria-label="Ива &amp; &quot;Ко&quot; ЮРИСТ — начало"/g)).toHaveLength(2);
+    expect(page.match(/aria-label="Ива &amp; &quot;Ко&quot; ЮРИСТ — начало"/g)).toHaveLength(1);
     expect(page).toContain("Аз съм Ива &amp; &quot;Ко&quot;. &lt;script&gt;test()&lt;/script&gt;");
     expect(page).toMatch(/class="highlight">\s+Заедно\./);
   });
@@ -48,7 +48,7 @@ describe("Public content", () => {
     expect(renderPage(html, data)).toContain('href="tel:+12025550140">+1 (202) 555-0140</a>');
   });
 
-  it("renders enabled FAQs in editor order and hides both links with the section", () => {
+  it("renders enabled FAQs in editor order and hides the header link with the section", () => {
     const data = readSettings();
     const first = { question: "Първи?", answer: "Да & не.", enabled: true };
     const second = { question: "Втори?", answer: "Още.", enabled: true };
@@ -56,7 +56,7 @@ describe("Public content", () => {
     data.faq.enabled = true;
     data.faq.items = [second, hidden, first];
     const page = renderPage(html, parseSettings(data));
-    expect(page.match(/href="#faq"/g)).toHaveLength(2);
+    expect(page.match(/href="#faq"/g)).toHaveLength(1);
     expect(page.match(/<summary>.*?<\/summary>/g)).toEqual([
       "<summary>Втори?</summary>",
       "<summary>Първи?</summary>",

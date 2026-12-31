@@ -3,22 +3,28 @@ import { isService, todayInSofia, validateInquiry, type InquiryFields } from "./
 
 function check(overrides: Partial<InquiryFields>) {
   return validateInquiry(
-    { service: "appeal", email: "test@example.org", name: "", message: "Тест", deadline: "", ...overrides },
+    { service: "appeal", email: "test@example.org", name: "Ива", message: "Тест", deadline: "", ...overrides },
     "2028-02-28",
   );
 }
 
 describe("Visitor inquiry validation", () => {
-  it("only accepts the four service IDs and omits empty optional fields", () => {
+  it("only accepts the four service IDs and omits an empty deadline", () => {
     for (const service of ["appeal", "contract", "authority", "bidder"]) {
-      expect(check({ service, name: " " })).toEqual({
+      expect(check({ service })).toEqual({
         ok: true,
-        value: { service, email: "test@example.org", message: "Тест" },
+        value: { service, email: "test@example.org", name: "Ива", message: "Тест" },
       });
     }
     expect(isService(undefined)).toBe(false);
     for (const service of ["", "other", "constructor"]) {
       expect(check({ service })).toMatchObject({ ok: false, field: "service", error: "Изберете услуга." });
+    }
+  });
+
+  it("requires a name after trimming whitespace", () => {
+    for (const name of ["", "   ", "\t\u00a0"]) {
+      expect(check({ name })).toEqual({ ok: false, field: "name", error: "Въведете име." });
     }
   });
 

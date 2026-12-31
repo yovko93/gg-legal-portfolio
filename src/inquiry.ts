@@ -151,7 +151,7 @@ function formatReview(data: Inquiry) {
     "Услуга — " + item.name + "\n" + item.description,
     data.message,
     data.deadline && "Желан срок — " + data.deadline.split("-").reverse().join(".") + " г.",
-    [data.name, "Имейл за отговор — " + data.email].filter(Boolean).join("\n"),
+    data.name + "\nИмейл за отговор — " + data.email,
   ]
     .filter(Boolean)
     .join("\n\n");

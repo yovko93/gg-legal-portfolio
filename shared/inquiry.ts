@@ -17,7 +17,7 @@ export type InquiryFields = {
 export type Inquiry = {
   service: ServiceId;
   email: string;
-  name?: string;
+  name: string;
   message: string;
   deadline?: string;
 };
@@ -65,6 +65,7 @@ export function validateInquiry(fields: InquiryFields, today = todayInSofia()): 
   if (lineBreak.test(fields.email) || !singleAddress(email)) {
     return { ok: false, field: "email", error: "Въведете един валиден имейл адрес." };
   }
+  if (!name) return { ok: false, field: "name", error: "Въведете име." };
   if (lineBreak.test(fields.name) || name.length > 100) {
     return { ok: false, field: "name", error: "Въведете име на един ред с до 100 знака." };
   }
@@ -76,8 +77,7 @@ export function validateInquiry(fields: InquiryFields, today = todayInSofia()): 
     return { ok: false, field: "deadline", error: "Изберете днешна или бъдеща дата." };
   }
 
-  const value: Inquiry = { service, email, message };
-  if (name) value.name = name;
+  const value: Inquiry = { service, email, name, message };
   if (deadline) value.deadline = deadline;
   return { ok: true, value };
 }

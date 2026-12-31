@@ -45,8 +45,13 @@ test.describe("static content", () => {
       "content",
       withProfile(seo.description),
     );
-    await expect(page.locator(".brand b")).toHaveText([profile.name, profile.name]);
-    await expect(page.locator(".brand span")).toHaveText([profile.profession, profile.profession]);
+    await expect(page.locator("footer")).toHaveCount(0);
+    await expect(page.locator(".brand")).toHaveCount(1);
+    await expect(page.locator("header .brand b")).toHaveText(profile.name);
+    await expect(page.locator("header .brand span")).toHaveText(profile.profession);
+    await expect(page.locator('header nav a[href="#services"]')).toHaveText("Услуги");
+    await expect(page.locator('header nav a[href="#process"]')).toHaveText(workflow.title);
+    await expect(page.locator('header a[href="#contact"]')).toHaveText("Контакти");
     await expect(page.locator("#home .eyebrow")).toHaveText(hero.subtitle);
     await expect(page.locator("#headline")).toContainText(hero.title);
     await expect(page.locator("#headline > span")).toHaveText(hero.highlightedTitle);
@@ -66,6 +71,7 @@ test.describe("static content", () => {
     await expect(page.locator("#process [data-ask]")).toHaveText(workflow.buttonLabel);
     await expect(page.locator("#contact-title")).toHaveText(contact.heading);
     await expect(page.locator("#contact-title + p")).toHaveText(contact.description);
+    await expect(page.locator("#contact [data-ask]")).toHaveText(hero.inquiryLabel);
     await expect(page.locator(".samples h3")).toHaveText(contact.title);
     await expect(page.locator(".samples p")).toHaveText([contact.email, contact.phone]);
     await expect(page.locator('.samples a[href^="mailto:"]')).toHaveAttribute(
@@ -79,7 +85,7 @@ test.describe("static content", () => {
       );
     }
     await expect(page.locator("#faq")).toHaveCount(visibleQuestions.length ? 1 : 0);
-    await expect(page.locator('a[href="#faq"]')).toHaveCount(visibleQuestions.length ? 2 : 0);
+    await expect(page.locator('a[href="#faq"]')).toHaveCount(visibleQuestions.length ? 1 : 0);
     if (visibleQuestions.length) {
       await expect(page.locator("#questions-title")).toHaveText(faq.title);
       await expect(page.locator("#faq summary")).toHaveText(visibleQuestions.map((item) => item.question));
@@ -216,9 +222,22 @@ test("draft errors, review, copy and edit stay local in the dark theme", async (
     await expect(page.locator("#form-error")).toContainText(/имейл/i);
   }
   await email.fill("preview@example.org");
-  await page.locator("#name").fill("Тест Тестов");
-  await page.locator("#deadline").fill("2099-12-24");
   const message = page.locator("#message");
+  await message.fill("Примерно описание");
+  const name = page.locator("#name");
+  await expect(name).toHaveAccessibleName("Име");
+  await expect(name).toHaveJSProperty("required", true);
+  for (const invalid of ["", "   "]) {
+    await name.fill(invalid);
+    await review.click();
+    await expect(name).toBeFocused();
+    await expect(name).toHaveAttribute("aria-invalid", "true");
+    await expect(page.locator("#form-error")).toHaveText("Въведете име.");
+    await expect(page.locator("#review")).toBeHidden();
+  }
+  await name.fill("Тест Тестов");
+  await expect(name).not.toHaveAttribute("aria-invalid", "true");
+  await page.locator("#deadline").fill("2099-12-24");
   await message.fill("  ");
   await review.click();
   await expect(page.locator("#form-error")).toHaveText("Опишете накратко задачата.");

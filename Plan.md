@@ -83,7 +83,7 @@ npm run preview
 
 - [x] **M2.A** Import the prototype’s `dist/index.html`, `dist/style.css`, `dist/app.js` and `dist/assets/` as editable source. Exclude prior hosting identifiers, Git metadata and deployment archives.
 - [x] **M2.B** Keep the mint background, gold underline, arched portrait, scales emblem, four illustrated services and “Как работя” photo. Preserve the Bulgarian type forms.
-- [x] **M2.C** Preserve section links, active navigation, mobile menu, FAQ and service examples. Use stable IDs instead of array positions for service selection.
+- [x] **M2.C** Keep navigation in the header and end the page with the contact section. Preserve active section links, the mobile menu, FAQ and service examples. Use stable IDs instead of array positions for service selection.
 - [x] **M2.D** Test the layout at 320, 375, 390, 430, 768, 1024 and 1440 CSS pixels. Check keyboard navigation, focus restoration after dialogs, zoom, reduced motion and readable errors.
 - [x] **M2.E** Start in light mode. Add a keyboard-accessible moon/sun button to the header for switching between light and dark. Keep the same layout, images and service illustrations in both themes. Apply theme colors to the menu, dialogs, controls, errors and focus indicators.
 - [x] **M2.F** Restore the chosen theme before first paint when storage is available. If storage is blocked, keep the switch functional for the open page. Persist only `gg-theme` (`light` or `dark`). Keep inquiry drafts in memory.
@@ -94,9 +94,9 @@ npm run preview
 
 ### M2.1 — Configurable website content
 
-- [x] **M2.1.1** Move the profile, hero, contact details, page title and meta description to one public `appsettings.json`. Reuse the profile in both brand links, the seal, portrait description and inquiry greeting.
+- [x] **M2.1.1** Move the profile, hero, contact details, page title and meta description to one public `appsettings.json`. Reuse the profile in the header, seal, portrait description and inquiry greeting.
 - [x] **M2.1.2** Configure all four cards, service examples, required materials, field hints and inquiry descriptions. Keep the four existing IDs and their illustrations fixed.
-- [x] **M2.1.3** Configure the “Как работя” heading, ordered steps and button. Let editors add, remove, reorder and temporarily hide FAQ entries. Omit the FAQ and both links when disabled or empty.
+- [x] **M2.1.3** Configure the “Как работя” heading, ordered steps and button. Let editors add, remove, reorder and temporarily hide FAQ entries. Omit the FAQ and its header link when disabled or empty.
 - [x] **M2.1.4** Validate the settings during development and build. Render escaped public copy into HTML so it works without JavaScript. Keep delivery settings and credentials on the server.
 - [x] **M2.1.5** Document editing and publication. Check edited content, invalid settings, FAQ visibility, both themes, service selection and the production build.
 
@@ -106,7 +106,7 @@ npm run preview
 
 ### M3 — Visitor inquiry flow
 
-- [x] **M3.1** Keep “Направете запитване” and all service-specific entry points. Add a required reply email and an optional name. Show field errors in Bulgarian.
+- [x] **M3.1** Keep “Направете запитване” and all service-specific entry points. Require a reply email and a name. Show field errors in Bulgarian.
 - [x] **M3.2** Keep “Преглед на запитването” as a local preview. Display the exact service, name, address, description and deadline before sending. Include “Редактирайте”, “Копирайте текста” and one explicit “Изпрати запитването” action.
 - [x] **M3.3** Keep drafts in page memory only. Isolate them per service. When changing services, restore that service’s draft or start empty. Returning to the original service restores its text and date.
 - [x] **M3.4** Show “Изпращане…” while waiting. Block repeated submits and edits during the request. Announce results to assistive technology. Clear only the accepted draft.
@@ -126,7 +126,7 @@ Send JSON over HTTPS to `POST /api/inquiries`. Never place form values in URLs. 
 | --- | --- | --- |
 | `service` | Yes | `appeal` → Жалби, `contract` → Договори, `authority` → За възложители, `bidder` → За участници |
 | `email` | Yes | One trimmed reply address, up to 254 characters. Reject header line breaks and multiple recipients. |
-| `name` | No | Up to 100 characters. Accept Bulgarian names. |
+| `name` | Yes | 1–100 characters after trimming. Accept Bulgarian names on a single line. |
 | `message` | Yes | 1–2,000 characters after trimming. Preserve internal line breaks. |
 | `deadline` | No | Valid calendar date in `YYYY-MM-DD` format, today or later in `Europe/Sofia`. Omit if empty. |
 | `submissionId` | Yes | Random UUID, reused for an unchanged retry. Generate a new one after a material edit or new inquiry. |
@@ -187,7 +187,7 @@ Subject: Ново запитване — Договори · 73A1F209
 - [ ] **M6.1** Confirm Georgi’s public name, professional designation, service descriptions, portrait, phone and email. Replace all sample content before public launch. Check `mailto:` and `tel:` links.
 - [ ] **M6.2** Put this warning beside the message field. “Опишете случая накратко. Не изпращайте ЕГН, номера на лични документи, здравни данни или поверителни материали.” Keep file uploads disabled.
 - [ ] **M6.3** Have the practice review the Bulgarian privacy notice and provider terms. Document who handles inquiries, purpose, legal basis, recipients, transfers, retention, rights and a contact for requests. Include mailbox deletion and access controls.
-- [ ] **M6.4** Link the privacy notice beside the final send control and in the footer. Ensure it opens without losing a draft. Keep advertising and analytics out of the first release.
+- [ ] **M6.4** Link the privacy notice beside the final send control and in the contact section. Ensure it opens without losing a draft. Keep advertising and analytics out of the first release.
 - [ ] **M6.5** Set `lang="bg"`, titles, descriptions, canonical URLs, sharing metadata, sitemap, robots rules, favicon and a useful 404 page. Use only confirmed business facts. Keep staging access restricted and excluded from indexing.
 
 **Acceptance** · The owner has reviewed the copy and data handling. Production contains no example contacts or demo-only instructions. Public contact options work without JavaScript.
