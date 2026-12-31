@@ -2,7 +2,7 @@
 
 Bulgarian legal services portfolio for Georgi. [Plan.md](Plan.md) tracks the work from the approved design through launch.
 
-**M7 · Testing and release checks** · The approved Variant 2 uses Vite, TypeScript and Cloudflare Workers. The local site includes a [draft privacy notice](#review-the-privacy-notice) and the M5 email simulation. [Release checks](#automated-release-checks) run without email, DNS changes or secrets. Staging and production mail remain disabled.
+**M8 · Production launch and support** · The approved Variant 2 uses Vite, TypeScript and Cloudflare Workers. Public contacts are configured. The [privacy notice](#review-the-privacy-notice) is a draft and the domain is pending. Local testing uses simulated mail. [Release checks](#automated-release-checks) run without credentials. A merge to `main` does not publish the site. See [production operations](Operations.md) for owner approval, deployment, monitoring and recovery.
 
 The first visit uses the original light design. The moon/sun button switches the whole page, menu and dialogs. Only the theme choice is saved in local storage. With blocked storage, the switch works until reload. Inquiry drafts are held in memory per service and disappear on reload.
 
@@ -49,13 +49,13 @@ Move the object to change its position, delete it to remove the question or set 
 
 **All settings are public**, including disabled questions in Git history. Keep credentials, private correspondence and the actual inquiry routing settings out of this file. Changing `contact.email` changes the public link only. The Worker will use `INQUIRY_TO` for delivery.
 
-Run `npm run check:content` after installing dependencies to locate invalid fields. Preview changes with `npm run dev` and check both themes. Submit the edit through a pull request. Vite generates the HTML during the build, so the hosted page changes after the updated build is deployed. Automated deployment is still planned.
+Run `npm run check:content` after installing dependencies to locate invalid fields. Preview changes with `npm run dev` and check both themes. Submit the edit through a pull request. Vite generates the HTML during the build, so the hosted page changes after the [manual release workflow](.github/workflows/production.yml) deploys the reviewed commit.
 
 ## Review the privacy notice
 
 Start the [local site](#run-locally) and open **Поверителност** in the contact section or the final inquiry review. The notice opens at `/privacy/` in a separate tab. Close that tab to return to the original draft. Both pages work as static HTML for reading and share the theme preference. The notice does not load the inquiry code, analytics or a verification widget.
 
-The owner confirmed the name, profession, portrait and four services. The phone and email are still examples. The Bulgarian notice describes the local simulation and identifies outstanding decisions. It is a draft for review.
+The owner confirmed the name, profession, portrait, four services, public phone and public email. The Bulgarian notice describes the local simulation and identifies outstanding decisions. It is a draft for review.
 
 Before receiving real inquiries, the practice should replace the draft in [appsettings.json](appsettings.json) and review the actual arrangements.
 
@@ -88,6 +88,8 @@ Open the local URL printed by Vite. Check the Worker separately at `/api/health`
 | `npm run build` | Type-check and build the static client and Worker in `dist/`. |
 | `npm run preview` | Serve the last build locally. Run the build first. |
 | `npm run check:release` | Run unit and Worker tests, the type-checked build, development tests and isolated browser checks of built environments. |
+| `npm run prepare:production -- --mode=disabled` | Build and dry-run a contact-only release with reviewed settings. No upload. Use `--mode=resend` only with the approved public widget key. |
+| `npm run check:public -- --mode=disabled` | After publication, make read-only HTTPS requests to the configured site. Use `--mode=resend` for live mail. No form submission. |
 
 ### Verify a change
 
@@ -132,7 +134,7 @@ The [release workflow](.github/workflows/release-checks.yml) runs the **Portfoli
 | Development server | Chromium navigation, dialogs, mobile layout, form lifecycle and accessibility |
 | Built local preview | The full browser suite in Chromium and Firefox, including a real POST to the local simulator. Each engine starts a new server with independent rate counters. |
 | Isolated staging build | Disabled delivery and public preview routes, search exclusion, local assets, response headers, intercepted Turnstile script and iframe |
-| Isolated production build | Temporary synthetic contacts and notice, canonical URLs, sitemap and direct contact fallback with delivery disabled |
+| Isolated production build | Synthetic settings, Wrangler dry run, single domain, revision headers, sitemap, public checks redirected to loopback and direct contact with JavaScript on or off |
 
 The [release runner](build/check-release.ts) creates temporary subdirectories for the two named builds, removes them on completion and keeps the original build in `dist/`. The production fixture exercises the release path without approving the public content or changing the M6 publication checks. Do not deploy the fixture.
 
@@ -165,7 +167,7 @@ Every inquiry response uses JSON, `Cache-Control: no-store` and a reference. Suc
 
 ### Configure each remote environment
 
-1. Set `ALLOWED_ORIGIN` in the matching [Wrangler environment](wrangler.jsonc) to the exact public HTTPS origin, with no path or trailing slash. Empty values disable the route. Use distinct staging and production origins.
+1. For staging, set `ALLOWED_ORIGIN` in [wrangler.jsonc](wrangler.jsonc) to the protected HTTPS origin, with no path or trailing slash. Empty values disable the route. Production derives `ALLOWED_ORIGIN` and its Custom Domain from `seo.origin`. Use distinct origins.
 2. Restrict the Turnstile widget to the correct hostname. Set `VITE_TURNSTILE_SITE_KEY` in the Vite build environment and store the matching `TURNSTILE_SECRET_KEY` as a Worker secret for that environment. Keep both out of `appsettings.json`. Only the site key belongs in the browser. Rebuild when changing it.
 3. The browser requests the widget only on explicit send. The Worker checks [Siteverify](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/) for success, the exact hostname and the `inquiry` action. It sends only the secret and token to Siteverify. The email adapter receives validated fields and the submission ID.
 4. The [rate limit binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) uses `CF-Connecting-IP` at the Cloudflare edge. Each environment has its own namespace. Confirm these IDs are unused by other Workers on the account before deployment. Tune `simple.limit` in the matching `INQUIRY_LIMIT` binding. The initial setting is five same-origin attempts per 60 seconds per source, approximate per Cloudflare location.
@@ -192,7 +194,7 @@ Every inquiry response uses JSON, `Cache-Control: no-store` and a reference. Suc
 | `staging` | `gg-legal-portfolio-staging` | `disabled` |
 | `production` | `gg-legal-portfolio` | `disabled` |
 
-The local Worker cannot send real mail even with credentials present. The health endpoint only checks the running Worker. It cannot confirm inbox delivery.
+The local Worker cannot send real mail even with credentials present. The health endpoint checks the running Worker and, in live mode, the origin and server settings. Missing live configuration returns HTTP 503 without identifying a secret. It cannot confirm inbox delivery.
 
 To check a named build locally in PowerShell, select the environment before building. The command below only creates local output.
 
@@ -212,9 +214,9 @@ Build again without `CLOUDFLARE_ENV` to restore local output. Vite uses simulate
 
 The default `npm run build` creates an optimized local preview. Local and staging HTML include `noindex, nofollow`. The robots file excludes the API and allows crawlers to read the page directives. There is no sitemap or guessed canonical URL in previews. Staging disables both the public Workers subdomain and preview URLs. Before adding a staging route, protect it with an access policy and verify that signed-out visitors cannot reach either HTML page or the API. Search directives alone do not control access.
 
-An explicit `CLOUDFLARE_ENV=production` build stops while launch content is outstanding. Replace the sample contact heading, email and phone. Set `seo.origin` to the final HTTPS origin without a trailing slash, credentials, path, query or fragment. Review the notice as described above. The build catches the supplied sample values and test wording. Human approval is still required.
+An explicit `CLOUDFLARE_ENV=production` build stops while launch content is outstanding. Set `seo.origin` to the final HTTPS origin without a port, trailing slash, credentials, path, query or fragment. Review the notice as described above. The build catches the supplied sample values and test wording. Human approval is still required.
 
-The production build adds canonical and social URLs, references the existing desk image and lists only `/` and `/privacy/` in the sitemap. With mail disabled or no public verification key, production review offers the public email and phone alongside the copy action. Changing public content does not enable email. Keep the Worker’s `ALLOWED_ORIGIN` aligned with the approved site before enabling delivery.
+The production build adds canonical and social URLs, references the existing desk image and lists only `/` and `/privacy/` in the sitemap. In the default contact-only mode the public email and phone are visible before typing, even without JavaScript. Visitors can prepare and copy text. The Worker rejects stale posts before reading the form. A live build requires an explicit mail mode and a public verification key. Changing public content does not enable email.
 
 ## Email and secrets
 

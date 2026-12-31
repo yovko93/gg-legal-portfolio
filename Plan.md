@@ -4,7 +4,7 @@
 
 **Design baseline** · Approved Variant 2. The private prototype stays separate from the public source tree. Its light palette is the reference for the first visit.
 
-**Status** · M1 through M4 and the [local M5 simulation](README.md#try-the-inquiry-flow) are implemented. M6 content is in review. M7 adds [automated release checks](README.md#automated-release-checks) for pull requests to `main`. Remote sending remains disabled. Public contacts, the domain, privacy approval and [manual checks](#manual-release-checks) are outstanding. Edit [public content](appsettings.json) using the [editing guide](README.md#edit-website-content).
+**Status** · M8 launch preparation is in progress. The public phone and email are configured. [Automated checks](README.md#automated-release-checks) run on PRs and `main`. Inquiries remain in [local simulation](README.md#try-the-inquiry-flow). No site has been published. The domain, approved privacy text, [manual checks](#manual-release-checks), monitoring owner and launch approval are outstanding. See the [editing guide](README.md#edit-website-content) and [production runbook](Operations.md).
 
 ## 1. Architecture decision
 
@@ -194,10 +194,10 @@ Subject: Ново запитване — Договори · 73A1F209
 
 ### M6 — Content, privacy and SEO
 
-- [ ] **M6.1** Finalize public content.
+- [x] **M6.1** Finalize public content.
   - [x] Owner confirmed Георги Гърков, Юрист, the portrait and all four services.
   - [x] Label sample contacts clearly and verify `mailto:` and `tel:` rendering with synthetic data. Keep the masked phone as text.
-  - [ ] Replace the sample heading, email and phone with approved values. Check the real links with JavaScript off.
+  - [x] Replace the sample heading, email and phone with approved values. Verify both links with JavaScript off on mobile and desktop. Keep the delivery mailbox separate.
 - [x] **M6.2** Put this warning beside the message field. “Опишете случая накратко. Не изпращайте ЕГН, номера на лични документи, здравни данни или поверителни материали.” Keep file uploads disabled.
 - [ ] **M6.3** Have the practice review the Bulgarian privacy notice and provider terms. Document who handles inquiries, purpose, legal basis, recipients, transfers, retention, rights and a contact for requests. Include mailbox deletion and access controls.
   - [x] Prepare the editable Bulgarian draft at `/privacy/` describing the local test and open decisions. See the [review checklist](README.md#review-the-privacy-notice).
@@ -245,10 +245,20 @@ Record only the date, build commit, environment and outcome. Keep personal infor
 ### M8 — Production launch and support
 
 - [ ] **M8.1** Configure a separate production deployment, custom domain, HTTPS and one canonical hostname. Keep staging keys and mailboxes separate. Restrict CI credentials to their required deployment scope.
+  - [x] Generate one Custom Domain and matching API origin from approved HTTPS settings. Disable public preview URLs and the Workers subdomain. Verify the generated configuration and static assets with Wrangler in dry-run mode.
+  - [ ] Configure the real zone, HTTPS redirects, production environment protections and scoped deployment credentials. Verify distinct staging and production resources.
 - [ ] **M8.2** Release the tested commit after owner approval. Confirm that the public URL works signed out and that links, assets, privacy notice and form load on mobile and desktop.
+  - [x] Add a [manual release workflow](.github/workflows/production.yml) that validates the selected commit on `main`, reruns the release suite, targets the production environment and checks the public version after deployment.
+  - [ ] Obtain approval, run the workflow and confirm the hosted result on desktop and a physical phone.
 - [ ] **M8.3** Run an approved production smoke test with synthetic text. Confirm receipt in Georgi’s inbox and check the Reply target. Record the deployment version, time and result.
+  - [x] Test the read-only public check against a local build. Prepare a [private record template](Operations.md#3-verify-the-release) separating site checks, provider response and inbox receipt.
+  - [ ] Run the approved live exercise after staging and record the results privately.
 - [ ] **M8.4** Assign an owner to review quota usage and bounces. Alert on repeated provider errors and check a known test submission after DNS, email or form changes.
-- [ ] **M8.5** Document rollback to the last working version. Provide a contact-only fallback that disables the send endpoint and displays the direct email and phone during an outage.
+  - [x] Add redacted production warnings and document monitoring, escalation and post-change checks.
+  - [ ] Assign the primary and backup contacts, review log handling, configure alerts and verify receipt and recovery.
+- [x] **M8.5** Document [rollback to the last working version](Operations.md#5-restore-service). Provide a tested contact-only fallback that rejects stale posts before reading the form, shows both contacts without JavaScript and keeps draft review and copy available with JavaScript.
+
+**Local verification** · A clean install passed type checks, builds, 101 unit and Worker tests and 124 browser test executions. Both workflow files passed lint and the branch, SHA and mode checks were exercised locally. The real settings still block publication on the domain and unfinished privacy notice. A synthetic deployment dry run used no provider credentials. No live release, alert or inbox test has run.
 
 **Release gate** · Georgi can receive and answer a real test inquiry. Failures never produce a false confirmation. The original Variant 2 preview remains available for comparison.
 
@@ -258,7 +268,8 @@ Record only the date, build commit, environment and outcome. Keep personal infor
 | --- | --- | --- |
 | Chosen domain and access to DNS | Owner or domain administrator | Required for live M5 testing |
 | Approved test recipient and actual destination mailbox | Georgi | Before any live mail test |
-| Public email, phone and final privacy copy | Georgi | M6 |
+| Public email and phone | Georgi | Confirmed and configured |
+| Final privacy copy and contact for rights requests | Georgi | Before publication |
 | Data location, retention, privacy notice and provider acceptance | Practice owner | Before handling live inquiries |
 | Release approval and mailbox monitoring contact | Practice owner | M8 |
 
