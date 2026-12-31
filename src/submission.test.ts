@@ -38,14 +38,20 @@ describe("Inquiry submission", () => {
         .mockResolvedValueOnce(new Response(null, { status: 429 })),
     );
     const request = prepareSubmission(inquiry);
-    expect(await sendInquiry(request)).toMatchObject({ accepted: false, retryAt: now + 12_000 });
-    expect(await sendInquiry(request)).toMatchObject({ accepted: false, retryAt: now + 60_000 });
+    expect(await sendInquiry(request, crypto.randomUUID())).toMatchObject({
+      accepted: false,
+      retryAt: now + 12_000,
+    });
+    expect(await sendInquiry(request, crypto.randomUUID())).toMatchObject({
+      accepted: false,
+      retryAt: now + 60_000,
+    });
   });
 
   it("does not automatically repeat an uncertain request", async () => {
     const fetch = vi.fn().mockRejectedValue(new DOMException("Test timeout", "TimeoutError"));
     vi.stubGlobal("fetch", fetch);
-    const result = await sendInquiry(prepareSubmission(inquiry));
+    const result = await sendInquiry(prepareSubmission(inquiry), crypto.randomUUID());
     expect(result.accepted).toBe(false);
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(fetch).toHaveBeenCalledWith(
@@ -62,7 +68,7 @@ describe("Inquiry submission", () => {
       new Response("internal", { status: 202 }),
     ]) {
       vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
-      const result = await sendInquiry(prepareSubmission(inquiry));
+      const result = await sendInquiry(prepareSubmission(inquiry), crypto.randomUUID());
       expect(result).toEqual({ accepted: false, message: expect.stringMatching(/[А-Яа-я]/) });
       expect(JSON.stringify(result)).not.toContain("internal");
     }

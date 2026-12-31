@@ -3,8 +3,39 @@ import { readSettings } from "../build/settings.ts";
 
 const { contact } = readSettings();
 const endpoint = "**/api/inquiries";
+const turnstile = "https://challenges.cloudflare.com/**";
 const preview = "#request button[type=submit]";
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
+
+// Exercise the real lazy loader without contacting Cloudflare or using a configured key.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    document.addEventListener("DOMContentLoaded", () => {
+      document.querySelector<HTMLElement>("#challenge")!.dataset.sitekey = "synthetic";
+    });
+  });
+  await page.route(turnstile, (route) =>
+    route.fulfill({
+      contentType: "application/javascript",
+      body: `window.turnstile = {
+        render(host, options) {
+          if (options.action !== "inquiry" || options.sitekey !== "synthetic") throw new Error();
+          if (options.theme !== document.documentElement.dataset.theme || options.language !== "bg") throw new Error();
+          if (options.size !== (host.clientWidth < 300 ? "compact" : "normal")) throw new Error();
+          const mode = host.dataset.simulation;
+          delete host.dataset.simulation;
+          host.textContent = "Widget";
+          const complete = () => options.callback(crypto.randomUUID());
+          if (mode === "hold") window.addEventListener("solve", complete, { once: true });
+          else if (mode === "expire") options["expired-callback"]();
+          else queueMicrotask(complete);
+          return "widget";
+        },
+        remove() {}
+      };`,
+    }),
+  );
+});
 
 async function prepare(page: Page) {
   await page.goto("/");
@@ -46,7 +77,8 @@ test("a pending send locks the draft and only the accepted service is cleared", 
   expect(first.method()).toBe("POST");
   expect(first.url()).toBe(new URL("/api/inquiries", page.url()).href);
   expect(first.headers()["content-type"]).toContain("application/json");
-  const body = first.postDataJSON();
+  const { turnstileToken: firstToken, ...body } = first.postDataJSON();
+  expect(uuid.test(firstToken)).toBe(true);
   expect(body).toEqual({
     service: "contract",
     email: "draft@example.org",
@@ -60,7 +92,9 @@ test("a pending send locks the draft and only the accepted service is cleared", 
   expect(requests).toHaveLength(1);
   await send.click();
   await expect.poll(() => requests.length).toBe(2);
-  expect(requests[1]!.request().postDataJSON()).toEqual(body);
+  const { turnstileToken: retryToken, ...retried } = requests[1]!.request().postDataJSON();
+  expect(uuid.test(retryToken) && retryToken !== firstToken).toBe(true);
+  expect(retried).toEqual(body);
   await requests[1]!.fulfill({ status: 503, json: {} });
 
   await page.locator("#edit").click();
@@ -69,7 +103,8 @@ test("a pending send locks the draft and only the accepted service is cleared", 
   await page.locator(preview).click();
   await send.click();
   await expect.poll(() => requests.length).toBe(3);
-  const updated = requests[2]!.request().postDataJSON();
+  const { turnstileToken: editedToken, ...updated } = requests[2]!.request().postDataJSON();
+  expect(uuid.test(editedToken) && ![firstToken, retryToken].includes(editedToken)).toBe(true);
   expect(updated).toEqual({
     ...body,
     name: "Тест",
@@ -92,6 +127,76 @@ test("a pending send locks the draft and only the accepted service is cleared", 
   await expect(page.locator("#email")).toHaveValue("appeal@example.org");
   await expect(page.locator("#name")).toHaveValue("Тест Илиев");
   expect(requests).toHaveLength(3);
+});
+
+test("verification loads only on send and can recover from a blocked script and expiry", async ({ page }) => {
+  let scripts = 0;
+  let posts = 0;
+  await page.route(turnstile, (route) => (++scripts === 1 ? route.abort() : route.fallback()));
+  await page.route(endpoint, (route) => {
+    posts++;
+    return route.fulfill({ status: 202, json: { reference: "GG-45678" } });
+  });
+  await prepare(page);
+  expect(scripts).toBe(0);
+  const send = page.locator("#send");
+  const failure = page.locator("#send-error");
+  await send.click();
+  await expect(failure).toBeVisible();
+  await expect(failure).toContainText(contact.email);
+  expect(scripts).toBe(1);
+  expect(posts).toBe(0);
+
+  await page.locator("#challenge").evaluate((host) => host.setAttribute("data-simulation", "expire"));
+  await send.click();
+  await expect(failure).toBeVisible();
+  await expect(page.locator("#prepared")).toHaveValue(/Първи ред/);
+  expect(scripts).toBe(2);
+  expect(posts).toBe(0);
+  await send.click();
+  await expect(page.locator("#success")).toContainText("GG-45678");
+  expect(posts).toBe(1);
+});
+
+test("cancelling an interactive check ignores late completion and restores review", async ({ page }) => {
+  let posts = 0;
+  await page.route(endpoint, (route) => {
+    posts++;
+    return route.abort();
+  });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.addInitScript(() => localStorage.setItem("gg-theme", "dark"));
+  await prepare(page);
+  const challenge = page.locator("#challenge");
+  await challenge.evaluate((host) => host.setAttribute("data-simulation", "hold"));
+  const send = page.locator("#send");
+  await send.click();
+  await expect(challenge).toHaveText("Widget");
+  await expect(send).toBeDisabled();
+  await page.locator("#cancel-challenge").press("Enter");
+  await expect(send).toBeFocused();
+  await page.evaluate(() => window.dispatchEvent(new Event("solve")));
+  await expect(challenge).toBeEmpty();
+  await expect(page.locator("#review")).toBeVisible();
+  await expect(page.locator("#prepared")).toHaveValue(/Първи ред/);
+  await expect(page.locator("#send-error")).toBeHidden();
+  expect(posts).toBe(0);
+});
+
+test("a missing public key leaves the draft available without network activity", async ({ page }) => {
+  const requests: string[] = [];
+  const block = (route: Route) => {
+    requests.push(route.request().method());
+    return route.abort();
+  };
+  await page.route(turnstile, block);
+  await page.route(endpoint, block);
+  await prepare(page);
+  await page.locator("#challenge").evaluate((host) => host.removeAttribute("data-sitekey"));
+  await page.locator("#send").click();
+  await expect(page.locator("#send-error")).toBeVisible();
+  await expect(page.locator("#prepared")).toHaveValue(/Първи ред/);
+  expect(requests).toEqual([]);
 });
 
 test("accepting a service restores the unassigned draft on the next generic inquiry", async ({ page }) => {
@@ -154,27 +259,36 @@ test("a rate limit and an offline retry preserve the same submission ID until ac
   expect(ids).toEqual([ids[0], ids[0], ids[0]]);
 });
 
-test("a deadline that passed during review requires correction before any POST", async ({ page }) => {
-  let requests = 0;
-  await page.route(endpoint, (route) => {
-    requests++;
-    return route.abort();
+for (const stage of ["review", "verification"]) {
+  test(`a deadline expiring during ${stage} requires correction before any POST`, async ({ page }) => {
+    let requests = 0;
+    await page.route(endpoint, (route) => {
+      requests++;
+      return route.abort();
+    });
+    await page.clock.setFixedTime(new Date("2028-06-30T20:59:59Z"));
+    await prepare(page);
+    await page.locator("#edit").click();
+    const deadline = page.locator("#deadline");
+    await deadline.fill("2028-06-30");
+    await page.locator(preview).click();
+    if (stage === "verification") {
+      const challenge = page.locator("#challenge");
+      await challenge.evaluate((host) => host.setAttribute("data-simulation", "hold"));
+      await page.locator("#send").click();
+      await expect(challenge).toHaveText("Widget");
+    }
+    await page.clock.setFixedTime(new Date("2028-06-30T21:00:00Z"));
+    if (stage === "verification") await page.evaluate(() => window.dispatchEvent(new Event("solve")));
+    else await page.locator("#send").click();
+    await expect(deadline).toBeFocused();
+    await expect(deadline).toHaveValue("2028-06-30");
+    await expect(deadline).toHaveAttribute("min", "2028-07-01");
+    await expect(page.locator("#form-error")).toHaveText("Изберете днешна или бъдеща дата.");
+    await expect(page.locator("#message")).toHaveValue("Първи ред\nВтори ред");
+    expect(requests).toBe(0);
   });
-  await page.clock.setFixedTime(new Date("2028-06-30T20:59:59Z"));
-  await prepare(page);
-  await page.locator("#edit").click();
-  const deadline = page.locator("#deadline");
-  await deadline.fill("2028-06-30");
-  await page.locator(preview).click();
-  await page.clock.setFixedTime(new Date("2028-06-30T21:00:00Z"));
-  await page.locator("#send").click();
-  await expect(deadline).toBeFocused();
-  await expect(deadline).toHaveValue("2028-06-30");
-  await expect(deadline).toHaveAttribute("min", "2028-07-01");
-  await expect(page.locator("#form-error")).toHaveText("Изберете днешна или бъдеща дата.");
-  await expect(page.locator("#message")).toHaveValue("Първи ред\nВтори ред");
-  expect(requests).toBe(0);
-});
+}
 
 test("the local Worker returns 503 and keeps both direct contacts and the full draft available", async ({
   page,

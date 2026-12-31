@@ -53,7 +53,7 @@ function faqContent(faq: Settings["faq"]) {
   };
 }
 
-export function renderPage(html: string, settings: Settings) {
+export function renderPage(html: string, settings: Settings, turnstileSiteKey = "") {
   const { profile, hero, contact, services, process, faq, seo } = settings;
   const { name, profession } = profile;
   const professionLower = profession.toLocaleLowerCase("bg");
@@ -66,6 +66,7 @@ export function renderPage(html: string, settings: Settings) {
   const last = words.pop()!;
   const phone = contact.phone.replace(/[ ()-]/g, "");
   const slots = {
+    turnstileSiteKey: escapeHtml(turnstileSiteKey),
     brandModifier: name.length > 7 || name.length + profession.length > 16 ? " extended" : "",
     name: escapeHtml(name),
     profession: escapeHtml(profession),

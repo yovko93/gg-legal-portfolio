@@ -8,9 +8,11 @@ import {
   type Inquiry,
   type InquiryFields,
   type ServiceId,
+  type Submission,
 } from "../shared/inquiry";
 import { byId, setupDialog } from "./dialog";
-import { prepareSubmission, sendInquiry, type Submission, type SubmissionResult } from "./submission";
+import { prepareSubmission, sendInquiry, type SubmissionResult } from "./submission";
+import { requestToken } from "./turnstile";
 
 const dialog = byId<HTMLDialogElement>("draft");
 const form = byId<HTMLFormElement>("request");
@@ -35,6 +37,9 @@ const close = dialog.querySelector<HTMLButtonElement>("[data-close]")!;
 const failure = byId("send-error");
 const success = byId("success");
 const status = byId("send-status");
+const verification = byId("verification");
+const challenge = byId("challenge");
+const cancelChallenge = byId("cancel-challenge");
 
 type Selection = ServiceId | "";
 const drafts = new Map<Selection, InquiryFields>();
@@ -42,6 +47,7 @@ const attempts = new Map<ServiceId, Submission>();
 let selected: Selection = "";
 let preview: Inquiry | undefined;
 let sending = false;
+let challengeController: AbortController | undefined;
 let retryAt = 0;
 let retryTimer: number | undefined;
 const showDialog = setupDialog(dialog, () => sending);
@@ -204,45 +210,78 @@ copy.addEventListener("click", async () => {
   }
 });
 
-function setSending(busy: boolean) {
-  sending = busy;
-  if (busy) review.focus({ preventScroll: true });
-  edit.disabled = copy.disabled = close.disabled = busy;
-  review.setAttribute("aria-busy", String(busy));
-  status.textContent = busy ? "Изпращане…" : "";
+function setStage(stage: "idle" | "verifying" | "sending") {
+  sending = stage !== "idle";
+  if (sending) review.focus({ preventScroll: true });
+  edit.disabled = copy.disabled = close.disabled = sending;
+  verification.hidden = stage !== "verifying";
+  send.hidden = stage === "verifying";
+  if (stage === "verifying") verification.scrollIntoView({ block: "nearest" });
+  review.setAttribute("aria-busy", String(stage === "sending"));
+  status.textContent = stage === "verifying" ? "Проверка за сигурност…" : sending ? "Изпращане…" : "";
   updateSend();
+}
+
+cancelChallenge.addEventListener("click", () => challengeController?.abort());
+
+function showFailure(message: string, retry = 0) {
+  retryAt = retry;
+  failure.hidden = false;
+  byId("failure-message").textContent = message;
+  setStage("idle");
+  failure.focus();
+}
+
+function deadlineExpired(data: Inquiry) {
+  deadline.min = todayInSofia();
+  if (!data.deadline || data.deadline >= deadline.min) return false;
+  setStage("idle");
+  display("edit");
+  showError("deadline", "Изберете днешна или бъдеща дата.");
+  return true;
 }
 
 send.addEventListener("click", async () => {
   if (!dialog.open || !preview || sending || Date.now() < retryAt) return;
   const data = preview;
-  // A review can stay open across midnight. Never silently change what was reviewed.
-  deadline.min = todayInSofia();
-  if (data.deadline && data.deadline < deadline.min) {
-    display("edit");
-    return showError("deadline", "Изберете днешна или бъдеща дата.");
-  }
+  if (deadlineExpired(data)) return;
   failure.hidden = true;
   note.textContent = "";
-  setSending(true);
+  const siteKey = challenge.dataset.sitekey;
+  if (!siteKey) return showFailure("Изпращането все още не е достъпно. Можете да копирате текста.");
+
+  const controller = new AbortController();
+  challengeController = controller;
+  setStage("verifying");
+  let token: string;
+  try {
+    token = await requestToken(challenge, siteKey, controller.signal);
+    controller.signal.throwIfAborted();
+  } catch {
+    if (!controller.signal.aborted) {
+      return showFailure("Проверката не беше успешна. Опитайте отново.");
+    }
+    setStage("idle");
+    send.focus();
+    return;
+  } finally {
+    challengeController = undefined;
+  }
+
+  // Both the review and the interactive challenge can span midnight in Sofia.
+  if (deadlineExpired(data)) return;
+  setStage("sending");
   let result: SubmissionResult;
   try {
     const submission = prepareSubmission(data, attempts.get(data.service));
     attempts.set(data.service, submission);
-    result = await sendInquiry(submission);
+    result = await sendInquiry(submission, token);
   } catch {
     result = { accepted: false, message: "Не успяхме да подготвим изпращането. Опитайте отново." };
   }
-  if (!result.accepted) {
-    retryAt = result.retryAt ?? 0;
-    failure.hidden = false;
-    byId("failure-message").textContent = result.message;
-    setSending(false);
-    failure.focus();
-    return;
-  }
+  if (!result.accepted) return showFailure(result.message, result.retryAt);
 
-  setSending(false);
+  setStage("idle");
   attempts.delete(data.service);
   form.reset();
   selectService("");

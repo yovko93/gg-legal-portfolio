@@ -3,6 +3,12 @@
   "name": "gg-legal-portfolio-local",
   "main": "./worker/index.ts",
   "compatibility_date": "2026-12-17",
+  "observability": {
+    "enabled": false,
+    "redact_query_string": true,
+    "logs": { "enabled": false, "invocation_logs": false },
+    "traces": { "enabled": false }
+  },
   "assets": {
     "run_worker_first": ["/api/*"],
     "not_found_handling": "none"
@@ -11,19 +17,30 @@
     "APP_ENV": "local",
     "MAIL_MODE": "simulated"
   },
+  "ratelimits": [
+    { "name": "INQUIRY_LIMIT", "namespace_id": "731001", "simple": { "limit": 5, "period": 60 } }
+  ],
   "env": {
     "staging": {
       "name": "gg-legal-portfolio-staging",
+      "ratelimits": [
+        { "name": "INQUIRY_LIMIT", "namespace_id": "731002", "simple": { "limit": 5, "period": 60 } }
+      ],
       "vars": {
         "APP_ENV": "staging",
-        "MAIL_MODE": "disabled"
+        "MAIL_MODE": "disabled",
+        "ALLOWED_ORIGIN": ""
       }
     },
     "production": {
       "name": "gg-legal-portfolio",
+      "ratelimits": [
+        { "name": "INQUIRY_LIMIT", "namespace_id": "731003", "simple": { "limit": 5, "period": 60 } }
+      ],
       "vars": {
         "APP_ENV": "production",
-        "MAIL_MODE": "disabled"
+        "MAIL_MODE": "disabled",
+        "ALLOWED_ORIGIN": ""
       }
     }
   }

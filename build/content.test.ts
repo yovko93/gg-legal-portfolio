@@ -6,6 +6,14 @@ import { parseSettings, readSettings } from "./settings.ts";
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 
 describe("Public content", () => {
+  it("renders only the public widget setting as an escaped attribute and loads no script on page view", () => {
+    const settings = readSettings();
+    expect(renderPage(html, settings)).toContain('id="challenge" data-sitekey=""');
+    const page = renderPage(html, settings, 'example" data-extra="test');
+    expect(page).toContain('data-sitekey="example&quot; data-extra=&quot;test"');
+    expect(page).not.toContain("challenges.cloudflare.com");
+  });
+
   it("uses the same profile in escaped text, attributes, and metadata", () => {
     const data = readSettings();
     data.profile = { name: 'Ива & "Ко"', profession: "ЮРИСТ" };
