@@ -274,17 +274,6 @@
         </div>
       </section>
     </main>
-    <footer class="wrap">
-      <a class="brand" href="#home" aria-label="{{name}} {{profession}} — начало">
-        <img src="/assets/mark.svg" width="36" height="36" alt="" />
-        <b>{{name}}</b>
-        <span>{{profession}}</span>
-      </a>
-      <a href="#services">Услуги</a>
-      <a href="#process">{{processTitle}}</a>
-      {{faqLink}}
-      <a href="#contact">Контакти</a>
-    </footer>
     <dialog id="detail" aria-labelledby="detail-title">
       <div class="panel">
         <button type="button" data-close class="close" aria-label="Затваряне">
@@ -332,8 +321,8 @@
             </div>
             <div>
               <label>
-                Име <span class="optional">(по избор)</span>
-                <input id="name" name="name" type="text" />
+                Име
+                <input id="name" name="name" type="text" required />
               </label>
             </div>
           </div>

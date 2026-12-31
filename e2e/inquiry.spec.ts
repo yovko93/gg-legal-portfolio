@@ -11,6 +11,7 @@ async function prepare(page: Page) {
   await page.locator("#home [data-ask]").click();
   await page.locator("#choice").selectOption("contract");
   await page.locator("#email").fill("draft@example.org");
+  await page.locator("#name").fill("  Тест Тестов  ");
   await page.locator("#message").fill("Първи ред\nВтори ред");
   await page.locator(preview).click();
   await expect(page.locator("#send")).toHaveText("Изпрати запитването");
@@ -26,6 +27,7 @@ test("a pending send locks the draft and only the accepted service is cleared", 
   await page.locator("#edit").click();
   await page.locator("#choice").selectOption("appeal");
   await page.locator("#email").fill("appeal@example.org");
+  await page.locator("#name").fill("Тест Илиев");
   await page.locator("#message").fill("Друга чернова");
   await page.locator("#choice").selectOption("contract");
   await page.locator(preview).click();
@@ -48,6 +50,7 @@ test("a pending send locks the draft and only the accepted service is cleared", 
   expect(body).toEqual({
     service: "contract",
     email: "draft@example.org",
+    name: "Тест Тестов",
     message: "Първи ред\nВтори ред",
     submissionId: expect.stringMatching(uuid),
   });
@@ -87,6 +90,7 @@ test("a pending send locks the draft and only the accepted service is cleared", 
   await page.locator("#choice").selectOption("appeal");
   await expect(page.locator("#message")).toHaveValue("Друга чернова");
   await expect(page.locator("#email")).toHaveValue("appeal@example.org");
+  await expect(page.locator("#name")).toHaveValue("Тест Илиев");
   expect(requests).toHaveLength(3);
 });
 
@@ -98,6 +102,7 @@ test("accepting a service restores the unassigned draft on the next generic inqu
   await open.click();
   await choice.selectOption("appeal");
   await page.locator("#email").fill("appeal@example.org");
+  await page.locator("#name").fill("Тест Илиев");
   await page.locator("#message").fill("Чернова за жалба");
   await choice.selectOption("");
   const unassigned = {
