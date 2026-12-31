@@ -10,6 +10,20 @@ type InquiryEnv = MailSettings &
     TURNSTILE_SECRET_KEY?: string;
   };
 
+// Check local bindings only. A healthy Worker cannot confirm external delivery.
+export function inquiryMode(env: InquiryEnv, url: URL) {
+  if (env.APP_ENV === "local") return env.MAIL_MODE === "simulated" ? "simulated" : undefined;
+  if (env.MAIL_MODE === "disabled") return "disabled";
+  if (
+    url.protocol === "https:" &&
+    env.ALLOWED_ORIGIN === url.origin &&
+    env.TURNSTILE_SECRET_KEY?.trim() &&
+    env.INQUIRY_LIMIT &&
+    configuredMail(env)
+  )
+    return "resend";
+}
+
 // Only validated fields and the stable submission ID cross this boundary.
 export interface InquiryEmailService {
   send(inquiry: Submission, signal: AbortSignal): Promise<{ messageId: string }>;
@@ -45,7 +59,15 @@ export async function handleInquiry(request: Request, env: InquiryEnv, mail?: In
 
   function respond(status: number, outcome: string, extra: Record<string, string> = {}) {
     // Never log a request, a binding key, an exception or an upstream response.
-    console.info({ reference, outcome, durationMs: Date.now() - start });
+    const event = { reference, outcome, durationMs: Date.now() - start };
+    if (
+      env.APP_ENV === "production" &&
+      (outcome.startsWith("mail_") || outcome === "submission_unconfirmed")
+    ) {
+      console.warn(event);
+    } else {
+      console.info(event);
+    }
     const body =
       status === 202
         ? { reference }
@@ -68,6 +90,8 @@ export async function handleInquiry(request: Request, env: InquiryEnv, mail?: In
     if (url.protocol !== "https:" || url.origin !== env.ALLOWED_ORIGIN) {
       return respond(403, "origin_rejected");
     }
+    // A cached form can still post during an outage. Do not read its body or contact a provider.
+    if (env.MAIL_MODE !== "resend") return respond(503, "inquiries_unavailable");
   }
 
   // Cloudflare sets this at the public edge. Never fall back to a forwarded or client-provided IP.
@@ -93,7 +117,6 @@ export async function handleInquiry(request: Request, env: InquiryEnv, mail?: In
     }
 
     if (preview) return respond(403, "verification_failed");
-    if (env.MAIL_MODE !== "resend") return respond(503, "inquiries_unavailable");
     const delivery = mail ?? configuredMail(env);
     const secret = env.TURNSTILE_SECRET_KEY;
     if (!delivery || !secret?.trim()) return respond(503, "inquiries_unavailable");

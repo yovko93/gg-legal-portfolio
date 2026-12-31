@@ -1,5 +1,5 @@
 import { basePolicy, pagePolicy, securityHeaders } from "../shared/headers";
-import { handleInquiry } from "./inquiries";
+import { handleInquiry, inquiryMode } from "./inquiries";
 import { notFoundPage } from "./not-found";
 
 function json(body: Record<string, string>, status: number, headers: HeadersInit = {}): Response {
@@ -9,13 +9,18 @@ function json(body: Record<string, string>, status: number, headers: HeadersInit
 }
 
 async function route(request: Request, env: Env) {
-  const { pathname } = new URL(request.url);
+  const url = new URL(request.url);
+  const { pathname } = url;
 
   if (pathname === "/api/health") {
     if (request.method !== "GET") {
       return json({ error: "method_not_allowed" }, 405, { Allow: "GET" });
     }
-    return json({ status: "ok", mailMode: env.MAIL_MODE }, 200);
+    const mailMode = inquiryMode(env, url);
+    if (!mailMode) return json({ status: "unavailable" }, 503);
+    const headers = new Headers();
+    if (env.APP_ENV === "production" && env.RELEASE_SHA) headers.set("X-Portfolio-Revision", env.RELEASE_SHA);
+    return json({ status: "ok", mailMode }, 200, headers);
   }
 
   if (pathname === "/api/inquiries") return handleInquiry(request, env);

@@ -1,10 +1,27 @@
 import { expect, test } from "./fixtures";
 import { readSettings } from "../build/settings.ts";
 
-const { privacy, profile } = readSettings();
+const { privacy, profile, contact: publicContact } = readSettings();
 
 test.describe("Public pages without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
+
+  test("approved contact links work without JavaScript at mobile and desktop widths", async ({ page }) => {
+    await page.goto("/");
+    const section = page.locator("#contact");
+    const email = section.locator('[href^="mailto:"]');
+    const phone = section.locator('[href^="tel:"]');
+    for (const width of [320, 1440]) {
+      await page.setViewportSize({ width, height: width === 320 ? 568 : 900 });
+      await expect(email).toBeVisible();
+      await expect(phone).toBeVisible();
+      await expect(email).toHaveAttribute("href", "mailto:" + publicContact.email);
+      await expect(phone).toHaveAttribute("href", "tel:" + publicContact.phone.replace(/[ ()-]/g, ""));
+      await expect(email).toHaveText(publicContact.email);
+      await expect(phone).toHaveText(publicContact.phone);
+      expect(await section.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    }
+  });
 
   test("the contact section links to the full notice and both pages stay out of search", async ({
     page,

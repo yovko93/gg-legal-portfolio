@@ -1,10 +1,21 @@
-import { releaseFixture } from "../build/fixture.ts";
+import type { Locator } from "@playwright/test";
+import { checkPublic } from "../build/check-public.ts";
+import { fixtureRevision, releaseFixture } from "../build/fixture.ts";
 import { expect, test } from "./fixtures";
 
 const target = process.env.CHECK_BUILD;
 const isPublic = target === "production";
 const site = releaseFixture();
 const challenge = "https://challenges.cloudflare.com";
+
+async function checkContacts(section: Locator) {
+  const mail = section.locator('[href^="mailto:"]');
+  const phone = section.locator('[href^="tel:"]');
+  await expect(mail).toBeVisible();
+  await expect(mail).toHaveAttribute("href", "mailto:" + site.contact.email);
+  await expect(phone).toBeVisible();
+  await expect(phone).toHaveAttribute("href", "tel:" + site.contact.phone.replace(/[ ()-]/g, ""));
+}
 
 test("the built site serves both pages and all local assets with the expected policy", async ({
   page,
@@ -159,11 +170,11 @@ if (target === "staging" || isPublic) {
     if (isPublic) {
       await expect(page.locator("#send")).toBeHidden();
       await expect(page.locator("#test-notice")).toHaveCount(0);
-      await expect(page.locator('.direct-contact [href^="mailto:"]')).toHaveAttribute(
-        "href",
-        "mailto:" + site.contact.email,
-      );
-      await expect(page.locator('.direct-contact [href^="tel:"]')).toBeVisible();
+      await checkContacts(page.locator("#review .direct-contact"));
+      await expect(page.locator("#copy-btn")).toBeVisible();
+      await page.locator("#send").dispatchEvent("click");
+      await expect(page.locator("#verification")).toBeHidden();
+      expect(scripts).toBe(0);
     } else {
       await page.locator("#send").click();
       await expect(page.frameLocator("#challenge iframe").locator("p")).toHaveText("Проверка");
@@ -173,4 +184,50 @@ if (target === "staging" || isPublic) {
     }
     expect(submissions).toBe(0);
   });
+}
+
+if (isPublic) {
+  test("the public smoke check works on actual built files with every request kept on loopback", async ({
+    baseURL,
+  }) => {
+    await checkPublic(
+      site,
+      ["--mode=disabled"],
+      (input, options) => {
+        const url = new URL(String(input));
+        expect(url.origin).toBe(site.seo.origin);
+        expect(options?.method).toBe("GET");
+        return fetch(baseURL + url.pathname, options);
+      },
+      fixtureRevision,
+    );
+  });
+
+  for (const javaScriptEnabled of [false, true]) {
+    test.describe("Direct contact with JavaScript " + (javaScriptEnabled ? "on" : "off"), () => {
+      test.use({ javaScriptEnabled });
+
+      test("visitors can call or email before typing on mobile and desktop", async ({ page }) => {
+        for (const width of [320, 1440]) {
+          await page.setViewportSize({ width, height: width === 320 ? 568 : 900 });
+          await page.goto("/");
+          const home = page.locator("#home .contact-notice");
+          await expect(home).toContainText("Изпращането през сайта е спряно.");
+          await checkContacts(home);
+          await checkContacts(page.locator("#contact"));
+          expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+          if (!javaScriptEnabled) {
+            await expect(page.locator("#home [data-ask]")).toBeHidden();
+            continue;
+          }
+          if (width === 1440) await page.locator("#theme-toggle").click();
+          await page.locator("#home [data-ask]").click();
+          const draft = page.locator("#request .contact-notice");
+          await expect(draft).toContainText("само да подготвите и копирате текста");
+          await checkContacts(draft);
+          expect(await page.locator("#draft").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+        }
+      });
+    });
+  }
 }
