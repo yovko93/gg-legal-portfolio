@@ -955,14 +955,151 @@ select {
   transform: rotate(45deg);
   pointer-events: none;
 }
+/* The inquiry stays a two-step dialog, including on narrow screens. */
+#draft {
+  width: min(618px, calc(100% - 32px));
+}
+#draft .eyebrow {
+  margin-bottom: 10px;
+  font-size: 0.75rem;
+  gap: 10px;
+}
+#draft .eyebrow:before {
+  width: 26px;
+}
+#draft .hint {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  margin-top: 8px;
+}
+#draft label {
+  font-size: 0.965rem;
+}
+.field-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  column-gap: 16px;
+}
+.request-actions {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+}
+.request-actions .button {
+  min-height: 48px;
+  padding-block: 11px;
+}
+#char-count {
+  float: right;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--body);
+  font-weight: 400;
+}
+#char-count.over-limit,
+#failure-message {
+  color: var(--error);
+  font-weight: 700;
+}
+#prepared {
+  background: var(--mist);
+  color: var(--ink);
+  padding: 16px 18px;
+  margin-top: 20px;
+  line-height: 1.55;
+  max-height: 43dvh;
+  field-sizing: content;
+}
 .review-actions {
   flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 18px;
+  gap: 4px 22px;
+  margin-top: 8px;
+}
+.review-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  color: var(--teal);
+  font-size: 0.945rem;
+  font-weight: 700;
+}
+.review-actions button:hover,
+.direct-contact a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#draft button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+#send {
+  width: 100%;
+  margin-top: 14px;
 }
 #copied:not(:empty) {
-  margin-top: 15px;
   color: var(--dark);
+  margin-top: 6px;
+}
+#send-error {
+  background: var(--mist);
+  border-left: 3px solid var(--error);
+  margin-top: 12px;
+  padding: 13px 15px;
+  border-radius: 0 12px 12px 0;
+  font-size: 0.94rem;
+}
+.direct-contact {
+  display: flex;
+  gap: 6px 20px;
+  flex-wrap: wrap;
+  color: var(--teal);
+  margin-top: 8px;
+}
+#success {
+  margin-top: 20px;
+}
+#success p:first-child {
+  font-size: 1.15rem;
+  color: var(--teal);
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+#done {
+  margin-top: 24px;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (max-width: 555px) {
+  .field-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #draft label {
+    padding-top: 12px;
+  }
+  #draft input,
+  #draft select {
+    min-height: 44px;
+    margin-top: 5px;
+    padding-block: 8px;
+  }
+  #draft h2 {
+    font-size: 1.45rem;
+    margin-right: 22px;
+  }
+  #draft .button {
+    margin-top: 18px;
+  }
+  .review-actions {
+    gap: 0 14px;
+  }
+  .review-actions button {
+    font-size: 0.9rem;
+  }
 }
 @media (min-width: 1650px) {
   .contours {

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { z } from "zod";
-import { serviceIds } from "../src/services.ts";
+import { serviceIds } from "../shared/inquiry.ts";
 
 const text = z.string().regex(/\S/, "Expected non-blank text");
 const template = text.refine(

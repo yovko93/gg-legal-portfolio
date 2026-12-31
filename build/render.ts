@@ -1,4 +1,5 @@
-import { serviceIcons, serviceIds } from "../src/services.ts";
+import { serviceIds } from "../shared/inquiry.ts";
+import { serviceIcons } from "../src/services.ts";
 import type { Settings } from "./settings.ts";
 
 function escapeHtml(text: string) {

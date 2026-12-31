@@ -2,9 +2,20 @@
 
 Bulgarian legal services portfolio for Georgi. [Plan.md](Plan.md) tracks the work from the approved design through launch.
 
-**M2.1** · The approved Variant 2 runs with Vite, TypeScript and Cloudflare Workers. Visitors can browse four services, open an example and prepare, review or copy a local inquiry. Contact details are examples. Real sending is scheduled for M4–M5.
+**M3** · The approved Variant 2 runs with Vite, TypeScript and Cloudflare Workers. Visitors can prepare a draft for each service, review the details and explicitly submit an inquiry. The form is in test mode. The local Worker returns HTTP 503 and sends no email. The public contact details are examples.
 
 The first visit uses the original light design. The moon/sun button switches the whole page, menu and dialogs. Only the theme choice is saved in local storage. With blocked storage, the switch works until reload. Inquiry drafts are held in memory per service and disappear on reload.
+
+## Try the inquiry flow
+
+Use synthetic data only. Open “Направете запитване” or choose an example on a service card.
+
+1. Select the service, enter a reply email and describe the request. Name and deadline are optional. A deadline must be today or later in Sofia.
+2. Select “Преглед на запитването”. Review, copy and edit are local actions. Switching services restores the corresponding draft. Closing the dialog retains it until reload.
+3. Only “Изпрати запитването” posts JSON to `/api/inquiries`. The dialog blocks edits and duplicate sends while waiting, with a 15-second request timeout.
+4. On failure, copy the text, edit the draft or retry. A retry of the same normalized fields reuses the submission ID. A changed request gets a new ID. The form respects `Retry-After` on HTTP 429 and never retries automatically.
+
+The browser clears just the accepted draft after HTTP 202 with a valid reference. Playwright simulates acceptance. M4 will add a fresh Turnstile token per attempt and server validation. M5 will connect the email provider and verify inbox receipt. Keep the test notice until the release checks pass.
 
 ## Edit website content
 
@@ -55,8 +66,8 @@ Open the local URL printed by Vite. Check the Worker separately at `/api/health`
 | `npm run check:content` | Check JSON syntax, fields, contact formats, service IDs and placeholders. |
 | `npm run cf-typegen` | Regenerate local Worker declarations after editing the Wrangler config. |
 | `npm run typecheck` | Generate Worker types and check browser, Worker, test and tool code. |
-| `npm test` | Run content tests in Node and Worker tests in the local Workers runtime. |
-| `npm run test:e2e` | Run Chromium tests for layouts, themes, navigation and local drafts. |
+| `npm test` | Run content, inquiry validation and submission tests in Node and Worker tests in the local Workers runtime. |
+| `npm run test:e2e` | Run Chromium tests for layouts, themes, navigation, drafts, submission and recovery. Use a loopback URL only. |
 | `npm run build` | Type-check and build the static client and Worker in `dist/`. |
 | `npm run preview` | Serve the last build locally. Run the build first. |
 
@@ -73,7 +84,7 @@ npm run preview
 
 To test the built site, leave the preview running and set `$env:BASE_URL` to its local origin in another PowerShell window. Run `npm run test:e2e` there and clear the override with `Remove-Item Env:BASE_URL`. Use only synthetic data. To use an existing compatible Chromium binary, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to the full executable path.
 
-| Request | Expected result in M2.1 |
+| Request | Expected result in M3 |
 | --- | --- |
 | `GET /` | 200 and Variant 2 in Bulgarian |
 | `GET /api/health` | 200 with a JSON status and the configured mail mode |
@@ -84,7 +95,9 @@ To test the built site, leave the preview running and set `$env:BASE_URL` to its
 ## Structure
 
 - [appsettings.json](appsettings.json) supplies public content. [build/](build/) contains the Zod schema, HTML renderer and content tests.
-- [index.html](index.html) and [src/](src/) contain the page template, responsive styles, theme switch, navigation, service IDs and inquiry dialogs.
+- [index.html](index.html) and [src/](src/) contain the page template, responsive styles, theme switch, navigation and dialogs.
+- [shared/inquiry.ts](shared/inquiry.ts) defines service IDs, field types, Sofia date handling and validation without DOM or Worker dependencies.
+- [src/inquiry.ts](src/inquiry.ts) manages form steps and in-memory drafts. [src/submission.ts](src/submission.ts) handles request IDs, the same-origin POST and safe responses.
 - [public/assets/](public/assets/) contains the two WebP images, logo, Manrope fonts and their [font license](public/assets/manrope-license.txt).
 - [worker/index.ts](worker/index.ts) handles the API and missing routes. Existing static files are served directly.
 - [tests/](tests/) covers Worker responses. [e2e/](e2e/) covers the browser experience at 320, 375, 390, 430, 768, 1024 and 1440 CSS pixels.

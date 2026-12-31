@@ -4,7 +4,7 @@
 
 **Design baseline** · Approved Variant 2. The private prototype stays separate from the public source tree. Its light palette is the reference for the first visit.
 
-**Status** · M1, M2 and M2.1 are implemented. Edit the [public content](appsettings.json) using the [editing guide](README.md#edit-website-content). M3 is next. The [public GitHub repository](https://github.com/yovko93/gg-legal-portfolio) uses `main` as its default branch. The current inquiry dialog prepares a local draft. The Worker returns HTTP 503 for submissions until M4–M5.
+**Status** · M1, M2, M2.1 and M3 are implemented. Edit the [public content](appsettings.json) using the [editing guide](README.md#edit-website-content). The [public GitHub repository](https://github.com/yovko93/gg-legal-portfolio) uses `main` as its default branch. The form now submits only after explicit review and confirmation. M4 is next. The Worker returns HTTP 503 until the protected API and email service are ready.
 
 ## 1. Architecture decision
 
@@ -106,15 +106,19 @@ npm run preview
 
 ### M3 — Visitor inquiry flow
 
-- [ ] **M3.1** Keep “Направете запитване” and all service-specific entry points. Add a required reply email and an optional name. Show field errors in Bulgarian.
-- [ ] **M3.2** Keep “Преглед на запитването” as a local preview. Display the exact service, name, address, description and deadline before sending. Include “Редактирайте”, “Копирайте текста” and one explicit “Изпрати запитването” action.
-- [ ] **M3.3** Keep drafts in page memory only. Isolate them per service. When changing services, restore that service’s draft or start empty. Returning to the original service restores its text and date.
-- [ ] **M3.4** Show “Изпращане…” while waiting. Block repeated submits and edits during the request. Announce results to assistive technology. Clear only the accepted draft.
-- [ ] **M3.5** Keep the draft and provide retry and direct contact options on failure. If scripts or bot verification cannot load, the public email and phone should remain reachable in the HTML.
+- [x] **M3.1** Keep “Направете запитване” and all service-specific entry points. Add a required reply email and an optional name. Show field errors in Bulgarian.
+- [x] **M3.2** Keep “Преглед на запитването” as a local preview. Display the exact service, name, address, description and deadline before sending. Include “Редактирайте”, “Копирайте текста” and one explicit “Изпрати запитването” action.
+- [x] **M3.3** Keep drafts in page memory only. Isolate them per service. When changing services, restore that service’s draft or start empty. Returning to the original service restores its text and date.
+- [x] **M3.4** Show “Изпращане…” while waiting. Block repeated submits and edits during the request. Announce results to assistive technology. Clear only the accepted draft.
+- [x] **M3.5** Keep the draft and provide retry and direct contact options on failure. If scripts or bot verification cannot load, the public email and phone should remain reachable in the HTML.
 
 **Acceptance** · Opening, previewing, copying, editing or closing a draft sends zero emails. A single explicit send starts one request. A failed request retains the text and deadline.
 
+**Verification** · Chromium tests passed against both local development and the production build served locally. The tests cover all four services, separate drafts, local review and copy, single submission, recovery after network failure and throttling, and deadline validation at Sofia midnight. The local Worker returned HTTP 503. Intercepted HTTP 202 responses verified the reference display and clearing only the accepted draft. No email was sent.
+
 #### Request contract
+
+The table describes the launch contract. The M3 browser sends the inquiry fields and `submissionId` to the disabled endpoint. M4.3 will obtain and verify a fresh `turnstileToken` on each attempt. The client never supplies a sender or recipient.
 
 Send JSON over HTTPS to `POST /api/inquiries`. Never place form values in URLs. Field limits below are project defaults.
 
