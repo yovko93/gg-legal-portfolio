@@ -18,6 +18,8 @@
     "preview": "vite preview",
     "cf-typegen": "wrangler types",
     "test:e2e": "playwright test",
+    "prepare:production": "node build/prepare-production.ts",
+    "check:public": "node build/check-public.ts",
     "check:release": "npm test && npm run build && npm run test:e2e && node build/check-release.ts"
   },
   "devDependencies": {

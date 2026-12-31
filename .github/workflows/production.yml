@@ -1,0 +1,98 @@
+name: Production release
+run-name: Production · ${{ inputs.mode }} · ${{ github.sha }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full approved commit SHA on main
+        type: string
+        required: true
+      mode:
+        description: Mail mode (disabled keeps phone and email available)
+        required: true
+        type: choice
+        default: disabled
+        options:
+          - disabled
+          - resend
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portfolio-production
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require the approved main commit and an explicit mode
+        env:
+          APPROVED_SHA: ${{ inputs.commit }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          test "$APPROVED_SHA" = "$GITHUB_SHA"
+          [[ "$MODE" == disabled || "$MODE" == resend ]]
+
+  verify:
+    needs: validate
+    uses: ./.github/workflows/release-checks.yml
+
+  publish:
+    needs: verify
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      MODE: ${{ inputs.mode }}
+      PORTFOLIO_REVISION: ${{ github.sha }}
+      WRANGLER_SEND_METRICS: "false"
+      CLOUDFLARE_CF_FETCH_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Confirm the approved origin and commit
+        env:
+          PRODUCTION_ORIGIN: ${{ vars.PRODUCTION_ORIGIN }}
+        run: |
+          test -n "$PRODUCTION_ORIGIN"
+          test "$PRODUCTION_ORIGIN" = "$(node -p "require('./appsettings.json').seo.origin")"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Build and dry-run the reviewed production configuration
+        env:
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
+        run: |
+          npm install --global npm@11.21.3 --no-audit --no-fund
+          test "npm@$(npm --version)" = "$(node -p "require('./package.json').packageManager")"
+          npm ci --no-audit --no-fund
+          npm run prepare:production -- --mode="$MODE"
+      - name: Stop if main advanced while waiting for approval
+        run: test "$(git ls-remote --exit-code origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+      - name: Publish the checked Worker and its assets
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN" || exit 1
+          node node_modules/wrangler/bin/wrangler.js deploy --strict --config dist/worker/wrangler.json --message "Portfolio $GITHUB_SHA ($MODE)"
+          echo "Published $GITHUB_SHA ($MODE) at $(date -u +%FT%TZ)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Check public pages and health without submitting an inquiry
+        run: |
+          for attempt in 1 2 3; do
+            if npm run check:public -- --mode="$MODE"; then
+              echo "Signed-out checks passed. Inbox verification is separate." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then sleep 15; fi
+          done
+          echo "Public checks failed after deployment. See the production runbook." >> "$GITHUB_STEP_SUMMARY"
+          exit 1

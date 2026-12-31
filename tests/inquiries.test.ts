@@ -1,7 +1,7 @@
 import { env as bindings } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { previewPrefix } from "../shared/inquiry";
-import { handleInquiry, type InquiryEmailService } from "../worker/inquiries";
+import { handleInquiry, inquiryMode, type InquiryEmailService } from "../worker/inquiries";
 
 const origin = "https://portfolio.example";
 const hostname = "portfolio.example";
@@ -61,6 +61,63 @@ afterEach(() => {
 });
 
 describe("Inquiry protections", () => {
+  it("reports live mode only for the configured HTTPS host and complete bindings without a network call", () => {
+    const { env, verify } = setup();
+    const config = { ...env, ...mailSettings(), APP_ENV: "production" as const };
+    const url = new URL(origin);
+    expect(inquiryMode(config, url)).toBe("resend");
+    expect(inquiryMode(config, new URL("https://other.example"))).toBeUndefined();
+    expect(inquiryMode({ ...config, MAIL_MODE: "disabled" }, url)).toBe("disabled");
+    for (const key of [
+      "ALLOWED_ORIGIN",
+      "RESEND_API_KEY",
+      "TURNSTILE_SECRET_KEY",
+      "MAIL_FROM",
+      "INQUIRY_TO",
+      "MAIL_MODE",
+    ]) {
+      expect(inquiryMode({ ...config, [key]: "" }, url)).toBeUndefined();
+    }
+    expect(verify).not.toHaveBeenCalled();
+  });
+
+  it("rejects a stale production form before reading any fields or invoking external services", async () => {
+    const { env, limit, verify, send } = setup();
+    const request = post();
+    const config = { ...env, ...mailSettings(), APP_ENV: "production" as const, MAIL_MODE: "disabled" };
+    const response = await handleInquiry(request, config, { send });
+    expect(response.status).toBe(503);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(await response.json()).toEqual({ error: "inquiries_unavailable", reference: expect.any(String) });
+    expect(request.bodyUsed).toBe(false);
+    expect(limit).not.toHaveBeenCalled();
+    expect(verify).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("emits redacted production warnings for service failures only", async () => {
+    const { env, verify, log } = setup();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const config = { ...env, ...mailSettings(), APP_ENV: "production" as const };
+    await handleInquiry(post({ name: "" }), config);
+    await handleInquiry(post(), { ...config, MAIL_MODE: "disabled" });
+    expect(log).toHaveBeenCalledTimes(2);
+    expect(warn).not.toHaveBeenCalled();
+    verify
+      .mockResolvedValueOnce(Response.json(accepted))
+      .mockResolvedValueOnce(Response.json({ details: "Private provider data" }, { status: 429 }))
+      .mockRejectedValueOnce(new Error("Private diagnostic"));
+    for (const outcome of ["mail_quota", "submission_unconfirmed"]) {
+      const response = await handleInquiry(post(), config);
+      expect(response.status).toBe(503);
+      const body = await response.json<{ reference: string }>();
+      expect(warn.mock.calls.at(-1)).toEqual([
+        { reference: body.reference, outcome, durationMs: expect.any(Number) },
+      ]);
+    }
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
   it("requires the configured HTTPS origin even when the caller uses a matching alternate host", async () => {
     const { env, limit, verify, send, submit } = setup();
     for (const header of ["null", origin + ".other.example", origin + ":8443", origin + "/x"]) {

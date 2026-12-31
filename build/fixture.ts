@@ -1,5 +1,7 @@
 import { parseSettings, readSettings } from "./settings.ts";
 
+export const fixtureRevision = "a".repeat(40);
+
 // Synthetic values for HTML assertions only. No requests to the configured addresses.
 export function releaseFixture() {
   const data = readSettings();

@@ -1065,6 +1065,19 @@ select {
 #review[data-direct-only="false"] #send-error {
   border-left-color: var(--error);
 }
+#review[data-direct-only="true"] #failure-message {
+  color: var(--body);
+}
+.contact-notice {
+  color: var(--body);
+  font-size: 0.94rem;
+  margin-top: 16px;
+}
+@media (scripting: none) {
+  main:has(.contact-notice) [data-ask] {
+    display: none;
+  }
+}
 .direct-contact {
   display: flex;
   gap: 6px 20px;
@@ -1399,6 +1412,9 @@ select {
   .intro {
     text-align: center;
     width: 100%;
+  }
+  .intro .direct-contact {
+    justify-content: center;
   }
   .eyebrow {
     justify-content: center;

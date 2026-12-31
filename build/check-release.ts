@@ -1,7 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { releaseFixture } from "./fixture.ts";
+import { fixtureRevision, releaseFixture } from "./fixture.ts";
+import { prepareProduction } from "./prepare-production.ts";
 
 const root = resolve(import.meta.dirname, "..");
 const cli = (packagePath: string) => join(root, "node_modules", packagePath);
@@ -13,6 +14,7 @@ const env: NodeJS.ProcessEnv = {
 for (const name of [
   "BASE_URL",
   "CLOUDFLARE_ENV",
+  "PORTFOLIO_MAIL_MODE",
   "VITE_TURNSTILE_SITE_KEY",
   "TURNSTILE_SECRET_KEY",
   "RESEND_API_KEY",
@@ -67,14 +69,17 @@ function checkNamedBuild(target: "staging" | "production") {
       cpSync(join(root, item), join(cwd, item), { recursive: true });
     }
     const settings = join(cwd, "appsettings.json");
-    if (target === "production") writeFileSync(settings, JSON.stringify(releaseFixture()));
-    else cpSync(join(root, "appsettings.json"), settings);
-
-    execFileSync(process.execPath, [cli("vite/bin/vite.js"), "build"], {
-      cwd,
-      stdio: "inherit",
-      env: { ...env, CLOUDFLARE_ENV: target, VITE_TURNSTILE_SITE_KEY: "synthetic-widget" },
-    });
+    if (target === "production") {
+      writeFileSync(settings, JSON.stringify(releaseFixture()));
+      prepareProduction(cwd, ["--mode=disabled"], { ...env, PORTFOLIO_REVISION: fixtureRevision });
+    } else {
+      cpSync(join(root, "appsettings.json"), settings);
+      execFileSync(process.execPath, [cli("vite/bin/vite.js"), "build"], {
+        cwd,
+        stdio: "inherit",
+        env: { ...env, CLOUDFLARE_ENV: target, VITE_TURNSTILE_SITE_KEY: "synthetic-widget" },
+      });
+    }
     verify(target, cwd);
   } finally {
     rmSync(cwd, { recursive: true, force: true, maxRetries: 3 });

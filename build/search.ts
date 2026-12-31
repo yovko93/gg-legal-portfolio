@@ -9,7 +9,9 @@ export function publicationOrigin(data: Settings, environment: string | undefine
   const sample = /(?:^|[.@/])(?:example\.(?:com|org|net)|example|localhost|test|invalid)$/i;
   const { contact, privacy, seo } = data;
   const pending = [];
-  if (!seo.origin || sample.test(new URL(seo.origin).hostname)) pending.push("seo.origin");
+  const site = seo.origin ? new URL(seo.origin) : undefined;
+  if (!site || site.port || sample.test(site.hostname) || /(^|\.)workers\.dev$/i.test(site.hostname))
+    pending.push("seo.origin");
   if (sample.test(contact.email)) pending.push("contact.email");
   if (contact.phone.includes("X")) pending.push("contact.phone");
   if (/примерни/i.test(contact.title)) pending.push("contact.title");

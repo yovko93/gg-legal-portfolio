@@ -105,8 +105,19 @@ describe("Privacy and search", () => {
     const origin = publicationOrigin(data, "production");
     const withKey = { origin, turnstileSiteKey: "synthetic" };
     for (const options of [{ origin }, { origin, mailEnabled: true }, withKey]) {
-      expect(renderPage(home, data, options)).toContain('data-direct-only="true"');
+      const page = renderPage(home, data, options);
+      expect(page).toContain('data-direct-only="true"');
+      expect(page).toContain("Изпращането през сайта е спряно.");
+      expect(page).toContain("само да подготвите и копирате текста");
     }
-    expect(renderPage(home, data, { ...withKey, mailEnabled: true })).toContain('data-direct-only="false"');
+    for (const options of [
+      { localPreview: true },
+      { turnstileSiteKey: "synthetic" },
+      { ...withKey, mailEnabled: true },
+    ]) {
+      const page = renderPage(home, data, options);
+      expect(page).toContain('data-direct-only="false"');
+      expect(page).not.toContain('class="contact-notice"');
+    }
   });
 });

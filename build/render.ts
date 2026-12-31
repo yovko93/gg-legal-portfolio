@@ -107,11 +107,24 @@ export function renderPage(html: string, settings: Settings, options: RenderOpti
   const words = hero.highlightedTitle.trim().split(/\s+/);
   const last = words.pop()!;
   const phone = contact.phone.replace(/[ ()-]/g, "");
+  const publicEmail = `<a href="mailto:${escapeHtml(contact.email)}">${escapeHtml(contact.email)}</a>`;
+  const publicPhone = phone.includes("X")
+    ? escapeHtml(contact.phone)
+    : `<a href="tel:${escapeHtml(phone)}">${escapeHtml(contact.phone)}</a>`;
+  const directOnly = Boolean(origin) && (!options.mailEnabled || !turnstileSiteKey);
+  const contactNotice = (message: string) =>
+    directOnly
+      ? `<div class="contact-notice">${message}<div class="direct-contact">${publicEmail} ${publicPhone}</div></div>`
+      : "";
   const slots = {
     themeScript,
     themeToggle,
     testNotice: origin ? "" : `<p id="test-notice" class="hint">${notice}</p>`,
-    directOnly: origin && (!options.mailEnabled || !turnstileSiteKey) ? "true" : "false",
+    directOnly: String(directOnly),
+    homeNotice: contactNotice("Изпращането през сайта е спряно. Пишете ми или се обадете."),
+    draftNotice: contactNotice(
+      "Тук можете само да подготвите и копирате текста. Изпратете го по имейл или се обадете.",
+    ),
     localPreview: String(localPreview),
     turnstileSiteKey: escapeHtml(turnstileSiteKey),
     brandModifier: name.length > 7 || name.length + profession.length > 16 ? " extended" : "",
@@ -161,10 +174,8 @@ export function renderPage(html: string, settings: Settings, options: RenderOpti
     contactHeading: escapeHtml(contact.heading),
     contactDescription: escapeHtml(contact.description),
     contactTitle: escapeHtml(contact.title),
-    publicEmail: `<a href="mailto:${escapeHtml(contact.email)}">${escapeHtml(contact.email)}</a>`,
-    publicPhone: phone.includes("X")
-      ? escapeHtml(contact.phone)
-      : `<a href="tel:${escapeHtml(phone)}">${escapeHtml(contact.phone)}</a>`,
+    publicEmail,
+    publicPhone,
   };
 
   // A single pass keeps any template-like text in the content literal.
