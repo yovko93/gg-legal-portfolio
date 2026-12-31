@@ -192,18 +192,23 @@ describe("Inquiry protections", () => {
     expect(log.mock.calls[1]).toEqual([{ reference, outcome: "accepted", durationMs: expect.any(Number) }]);
   });
 
-  it("reports provider quota exhaustion separately from local IP throttling without leaking details", async () => {
+  it.each([
+    [409, "mail_conflict"],
+    [422, "mail_rejected"],
+    [429, "mail_quota"],
+    [503, "mail_unconfirmed"],
+  ] as const)("keeps provider HTTP %i details out of the public response and logs", async (status, outcome) => {
     const { env, verify: network, log } = setup();
     network
       .mockResolvedValueOnce(Response.json(accepted))
-      .mockResolvedValueOnce(Response.json({ message: "Internal quota details" }, { status: 429 }));
+      .mockResolvedValueOnce(Response.json({ message: "Internal provider details" }, { status }));
     const response = await handleInquiry(post(), { ...env, ...mailSettings() });
+    expect(network).toHaveBeenCalledTimes(2);
     expect(response.status).toBe(503);
+    expect(response.headers.has("Retry-After")).toBe(false);
     const body = await response.json<{ reference: string }>();
     expect(body).toEqual({ error: "submission_unconfirmed", reference: expect.any(String) });
-    expect(log.mock.calls).toEqual([
-      [{ reference: body.reference, outcome: "mail_quota", durationMs: expect.any(Number) }],
-    ]);
+    expect(log.mock.calls).toEqual([[{ reference: body.reference, outcome, durationMs: expect.any(Number) }]]);
   });
 
   it("blocks a sixth attempt with the configured binding and keeps other sources independent", async () => {
@@ -313,14 +318,24 @@ describe("Inquiry protections", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("bounds a stalled send and never retries it automatically", async () => {
+  it("aborts a stalled send and ignores a late receipt without an automatic retry", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    const { submit, send } = setup();
-    send.mockReturnValueOnce(new Promise(() => {}));
-    const result = submit();
+    const { env, verify: network, log } = setup();
+    network.mockResolvedValueOnce(Response.json(accepted)).mockImplementationOnce(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 6_000));
+      return Response.json({ id: crypto.randomUUID() });
+    });
+    const result = handleInquiry(post(), { ...env, ...mailSettings() });
     await vi.advanceTimersByTimeAsync(5_001);
-    expect((await result).status).toBe(503);
-    expect(send).toHaveBeenCalledOnce();
-    expect(send.mock.calls[0]?.[1].aborted).toBe(true);
+    const response = await result;
+    expect(response.status).toBe(503);
+    expect(network.mock.calls[1]?.[1]?.signal?.aborted).toBe(true);
+    const body = await response.json<{ reference: string }>();
+    expect(body).toEqual({ error: "submission_unconfirmed", reference: expect.any(String) });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(network).toHaveBeenCalledTimes(2);
+    expect(log.mock.calls).toEqual([
+      [{ reference: body.reference, outcome: "submission_unconfirmed", durationMs: expect.any(Number) }],
+    ]);
   });
 });

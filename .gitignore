@@ -22,6 +22,7 @@ worker-configuration.d.ts
 # Test output and diagnostics
 coverage/
 test-results/
+.release-check-*/
 playwright-report/
 blob-report/
 *.log

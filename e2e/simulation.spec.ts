@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 for (const width of [320, 1440]) {
   test("offline email simulation keeps the draft at " + width + "px", async ({ page, baseURL }) => {
@@ -17,7 +17,7 @@ for (const width of [320, 1440]) {
       return route.continue();
     });
 
-    await page.goto("/");
+    await page.goto("/?view=local");
     if (width === 320) await page.locator("#theme-toggle").click();
     await page.locator("#home [data-ask]").click();
     await expect(page.locator("#test-notice")).toContainText("Локален тест");
@@ -34,6 +34,8 @@ for (const width of [320, 1440]) {
     });
     const response = await pending;
     expect(response.status()).toBe(200);
+    expect(await response.request().headerValue("origin")).toBe(origin.origin);
+    expect(await response.request().headerValue("referer")).toBe(origin.origin + "/");
     expect(response.headers()["cache-control"]).toBe("no-store");
     const result = await response.json();
     expect(result).toEqual({ simulated: true, reference: expect.stringMatching(/^[A-F0-9]{8}$/) });

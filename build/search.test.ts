@@ -2,27 +2,11 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { renderPage } from "./render.ts";
 import { publicationOrigin, robots, sitemap } from "./search.ts";
-import { parseSettings, readSettings } from "./settings.ts";
+import { releaseFixture } from "./fixture.ts";
+import { parseSettings } from "./settings.ts";
 
 const home = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const notice = readFileSync(new URL("../privacy/index.html", import.meta.url), "utf8");
-
-// Synthetic values for HTML assertions only. No requests to the configured addresses.
-function releaseFixture() {
-  const data = readSettings();
-  data.seo.origin = "https://portfolio.fixture.bg";
-  data.contact.title = "Контакти";
-  data.contact.phone = "+1 (202) 555-0140";
-  data.contact.email = "contact+web@portfolio.fixture.bg";
-  data.privacy = {
-    title: "Поверителност",
-    draft: false,
-    description: "Лични данни | {name}",
-    summary: "Как разглеждаме запитванията.",
-    sections: [{ heading: "Лични данни", paragraphs: ["Разглежда ги {name}."] }],
-  };
-  return parseSettings(data);
-}
 
 describe("Privacy and search", () => {
   it("renders a readable, escaped draft with no unapproved contact channel", () => {

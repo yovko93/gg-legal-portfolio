@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test("an uncertain retry stops at expiry, keeps the draft and allows a changed inquiry", async ({ page }) => {
   const ids: string[] = [];

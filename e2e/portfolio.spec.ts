@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { readSettings } from "../build/settings.ts";
 
 const settings = readSettings();
@@ -118,6 +119,26 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
   });
 }
 
+test("the full name and navigation fit just above the mobile menu breakpoint", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [901, 926, 948, 975, 976, 1024]) {
+    await page.setViewportSize({ width, height: 800 });
+    const fits = await page.locator("#head").evaluate((head) => {
+      const links = head.querySelectorAll(".brand b, .brand span, nav a");
+      const rect = (selector: string) => head.querySelector(selector)!.getBoundingClientRect();
+      return (
+        [...links].every((link) => {
+          const range = document.createRange();
+          range.selectNodeContents(link);
+          return range.getClientRects().length <= 1;
+        }) && rect("nav").right + 8 <= rect(".bar-actions").left
+      );
+    });
+    expect(fits, "Header at " + width + "px").toBe(true);
+  }
+});
+
 test("theme and dialogs still work with storage blocked at a compact desktop size", async ({ page }) => {
   // Match the effective CSS viewport of 1280 × 720 at 200% zoom.
   await page.setViewportSize({ width: 640, height: 360 });
@@ -193,7 +214,7 @@ test("draft errors, review, copy and edit stay local in the dark theme", async (
   const writes: string[] = [];
   await page.route("**/*", (route) => {
     const request = route.request();
-    if (request.method() === "GET" && !request.url().includes("/api/inquiries")) return route.continue();
+    if (request.method() === "GET" && !request.url().includes("/api/inquiries")) return route.fallback();
     writes.push(request.method());
     return route.abort();
   });

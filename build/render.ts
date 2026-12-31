@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { serviceIds } from "../shared/inquiry.ts";
 import { serviceIcons } from "../src/services.ts";
+import { themeScript } from "./headers.ts";
 import type { Settings } from "./settings.ts";
 import type { PagePath } from "./search.ts";
 
-const themeScript = readFileSync(new URL("./theme-script.html", import.meta.url), "utf8");
 const themeToggle = readFileSync(new URL("./theme-toggle.html", import.meta.url), "utf8");
 
 function escapeHtml(text: string) {
