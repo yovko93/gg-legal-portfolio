@@ -311,8 +311,9 @@
         <button type="button" class="close" data-close aria-label="Затваряне">
           <svg class="ico" aria-hidden="true"><use href="#close" /></svg>
         </button>
+        <p id="step" class="eyebrow">Стъпка 1 от 2</p>
         <h2 id="draft-title">Вашето запитване</h2>
-        <p class="hint">Тук можете да подготвите и копирате текста си. Примерната форма не изпраща съобщения.</p>
+        <p id="test-notice" class="hint">Формата е в тестов режим. Използвайте само примерни данни.</p>
         <form id="request" method="dialog" novalidate autocomplete="off">
           <label>
             Услуга
@@ -322,38 +323,74 @@
               </select>
             </span>
           </label>
+          <div class="field-pair">
+            <div>
+              <label>
+                Имейл за отговор
+                <input id="email" name="email" type="email" placeholder="name@example.com" required />
+              </label>
+            </div>
+            <div>
+              <label>
+                Име <span class="optional">(по избор)</span>
+                <input id="name" name="name" type="text" />
+              </label>
+            </div>
+          </div>
           <label>
             Кратко описание
+            <span id="char-count" aria-hidden="true"></span>
             <textarea
               name="message"
-              rows="4"
+              rows="3"
               id="message"
               placeholder="Какъв документ ви трябва и с какво разполагате?"
+              aria-describedby="privacy-hint"
               required
-              maxlength="2000"
             ></textarea>
           </label>
-          <label>
-            Краен срок
-            <span class="optional">(по избор)</span>
-            <input id="deadline" name="date" type="date" />
-          </label>
+          <p class="hint" id="privacy-hint">
+            Опишете случая накратко. Не изпращайте ЕГН, номера на лични документи, здравни данни или поверителни материали.
+          </p>
+          <div class="field-pair request-actions">
+            <div>
+              <label>
+                Краен срок <span class="optional">(по избор)</span>
+                <input id="deadline" name="deadline" type="date" />
+              </label>
+            </div>
+            <button class="button primary" type="submit">Преглед на запитването</button>
+          </div>
           <p id="form-error" role="alert" hidden></p>
-          <button class="button primary" type="submit">Преглед на запитването</button>
         </form>
-        <div hidden id="review">
-          <label>
-            Текст на запитването
-            <textarea id="prepared" readonly rows="8"></textarea>
-          </label>
+        <div hidden id="review" tabindex="-1" role="group" aria-labelledby="draft-title">
+          <textarea id="prepared" aria-label="Текст на запитването" readonly rows="10"></textarea>
           <div class="review-actions">
-            <button class="button primary" id="copy-btn" type="button">
+            <button id="edit" type="button">
+              <svg class="ico" aria-hidden="true"><use href="#write" /></svg>
+              Редактирайте
+            </button>
+            <button id="copy-btn" type="button">
               <svg class="ico" aria-hidden="true"><use href="#copy" /></svg>
               Копирайте текста
             </button>
-            <button class="button outline" id="edit" type="button">Редактирайте</button>
           </div>
-          <p id="copied" role="status" aria-live="polite"></p>
+          <p id="copied" role="status"></p>
+          <div id="send-error" tabindex="-1" hidden>
+            <p id="failure-message" role="alert"></p>
+            <p>Черновата ви е запазена до презареждане на страницата.</p>
+            <div class="direct-contact">{{publicEmail}} <span>{{publicPhone}}</span></div>
+          </div>
+          <button type="button" class="button primary" id="send">
+            <svg class="ico" aria-hidden="true"><use href="#mail" /></svg>
+            <span>Изпрати запитването</span>
+          </button>
+        </div>
+        <p id="send-status" role="status" class="visually-hidden"></p>
+        <div hidden id="success" tabindex="-1" role="group" aria-labelledby="accepted" aria-describedby="receipt">
+          <p id="accepted">Запитването е прието за изпращане.</p>
+          <p id="receipt">Номер на запитването <strong id="reference"></strong></p>
+          <button type="button" class="button primary" id="done">Затворете</button>
         </div>
       </div>
     </dialog>

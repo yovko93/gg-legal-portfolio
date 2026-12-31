@@ -47,7 +47,7 @@ test.describe("static content", () => {
     );
     await expect(page.locator(".brand b")).toHaveText([profile.name, profile.name]);
     await expect(page.locator(".brand span")).toHaveText([profile.profession, profile.profession]);
-    await expect(page.locator(".eyebrow")).toHaveText(hero.subtitle);
+    await expect(page.locator("#home .eyebrow")).toHaveText(hero.subtitle);
     await expect(page.locator("#headline")).toContainText(hero.title);
     await expect(page.locator("#headline > span")).toHaveText(hero.highlightedTitle);
     await expect(page.locator(".intro > p")).toHaveText(withProfile(hero.description));
@@ -68,6 +68,16 @@ test.describe("static content", () => {
     await expect(page.locator("#contact-title + p")).toHaveText(contact.description);
     await expect(page.locator(".samples h3")).toHaveText(contact.title);
     await expect(page.locator(".samples p")).toHaveText([contact.email, contact.phone]);
+    await expect(page.locator('.samples a[href^="mailto:"]')).toHaveAttribute(
+      "href",
+      "mailto:" + contact.email,
+    );
+    if (!contact.phone.includes("X")) {
+      await expect(page.locator('.samples a[href^="tel:"]')).toHaveAttribute(
+        "href",
+        "tel:" + contact.phone.replace(/[ ()-]/g, ""),
+      );
+    }
     await expect(page.locator("#faq")).toHaveCount(visibleQuestions.length ? 1 : 0);
     await expect(page.locator('a[href="#faq"]')).toHaveCount(visibleQuestions.length ? 2 : 0);
     if (visibleQuestions.length) {
@@ -171,6 +181,7 @@ test("each service opens its own example and preselects the matching inquiry", a
 });
 
 test("draft errors, review, copy and edit stay local in the dark theme", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/");
   await page.locator("#theme-toggle").click();
   const writes: string[] = [];
@@ -195,24 +206,48 @@ test("draft errors, review, copy and edit stay local in the dark theme", async (
   const opener = page.locator("#home [data-ask]");
   await opener.click();
   await page.locator("#choice").selectOption("contract");
+  const review = page.locator("#request button[type=submit]");
+  const email = page.locator("#email");
+  for (const invalid of ["", "invalid"]) {
+    await email.fill(invalid);
+    await review.click();
+    await expect(email).toBeFocused();
+    await expect(email).toHaveAttribute("aria-invalid", "true");
+    await expect(page.locator("#form-error")).toContainText(/имейл/i);
+  }
+  await email.fill("preview@example.org");
+  await page.locator("#name").fill("Тест Тестов");
+  await page.locator("#deadline").fill("2099-12-24");
   const message = page.locator("#message");
   await message.fill("  ");
-  const review = page.locator("#request button[type=submit]");
   await review.click();
   await expect(page.locator("#form-error")).toHaveText("Опишете накратко задачата.");
   const sample = "Тест " + Date.now();
   await message.fill(sample);
   await page.locator("#choice").selectOption("bidder");
-  await expect(message).toHaveValue("");
+  for (const id of ["email", "name", "deadline", "message"]) {
+    await expect(page.locator("#" + id)).toHaveValue("");
+  }
+  await page.locator("#draft [data-close]").click();
+  await opener.click();
   await page.locator("#choice").selectOption("contract");
   await expect(message).toHaveValue(sample);
+  await expect(email).toHaveValue("preview@example.org");
+  await expect(page.locator("#name")).toHaveValue("Тест Тестов");
+  await expect(page.locator("#deadline")).toHaveValue("2099-12-24");
   await review.click();
   const preview = page.locator("#prepared");
   await expect(preview).toBeFocused();
+  await expect(preview).toHaveJSProperty("readOnly", true);
   await expect(preview).toHaveValue(new RegExp(sample));
   const prepared = await preview.inputValue();
   expect(prepared).toContain(`Здравейте, ${profile.name},`);
+  expect(prepared).toContain(services.items.contract.name);
   expect(prepared).toContain(services.items.contract.description);
+  expect(prepared).toContain("preview@example.org");
+  expect(prepared).toContain("Тест Тестов");
+  expect(prepared).toContain("24.12.2099");
+  await checkLayout(page);
   await page.locator("#copy-btn").click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await preview.inputValue());
   await page.locator("#edit").click();
@@ -232,7 +267,13 @@ test("choosing a service keeps an unassigned message and a reload clears the dra
   await expect(page.locator("#form-error")).toHaveText("Изберете услуга.");
   await page.locator("#choice").selectOption("authority");
   await expect(field).toHaveValue("Примерно описание");
+  await page.locator("#email").fill("reset@example.org");
+  await page.locator("#name").fill("Тест");
+  await page.locator("#deadline").fill("2099-12-24");
   await page.reload();
   await open.click();
-  await expect(field).toHaveValue("");
+  await page.locator("#choice").selectOption("authority");
+  for (const id of ["email", "name", "deadline", "message"]) {
+    await expect(page.locator("#" + id)).toHaveValue("");
+  }
 });
