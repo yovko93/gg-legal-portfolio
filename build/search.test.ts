@@ -9,6 +9,14 @@ const home = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const notice = readFileSync(new URL("../privacy/index.html", import.meta.url), "utf8");
 
 describe("Privacy and search", () => {
+  it("keeps module scripts external to avoid Vite's inline HTML proxy on Windows", () => {
+    for (const template of [home, notice]) {
+      const modules = template.match(/<script\b[^>]*\btype=["']module["'][^>]*>/gi) ?? [];
+      expect(modules.length).toBeGreaterThan(0);
+      for (const tag of modules) expect(tag).toMatch(/\ssrc=["']\//);
+    }
+  });
+
   it("renders a readable, escaped draft with no unapproved contact channel", () => {
     const data = releaseFixture();
     data.privacy.draft = true;

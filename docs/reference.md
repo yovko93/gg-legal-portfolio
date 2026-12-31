@@ -48,8 +48,6 @@ npm run preview
 
 To test the built site, leave the preview running and set `$env:BASE_URL` to its local origin in another PowerShell window. Run `npm run test:e2e` there and clear the override with `Remove-Item Env:BASE_URL`. Use only synthetic data. To use an existing compatible Chromium binary, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to the full executable path.
 
-**Windows troubleshooting** · If Vite reports `No matching HTML proxy module` for `/privacy/` during development, the theme switch on that page may fail to load. Run `npm run build` followed by `npm run preview` and check the same page in the built preview. The release suite checks both paths separately.
-
 | Request | Expected local result |
 | --- | --- |
 | `GET /` | 200 and the Bulgarian homepage |
