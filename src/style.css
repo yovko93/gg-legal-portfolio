@@ -367,6 +367,14 @@ footer a:hover {
   color: #dcdee2;
   transition: color 0.3s;
 }
+#theme-toggle rect {
+  transition: stroke 0.3s;
+}
+@media (forced-colors: none) {
+  #theme-toggle[aria-pressed="true"] rect {
+    stroke: var(--outline-border);
+  }
+}
 #theme-toggle .theme-sun {
   color: #303338;
   transition: color 0.3s;
