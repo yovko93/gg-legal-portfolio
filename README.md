@@ -118,7 +118,7 @@ npx playwright install chromium firefox
 npm run check:release
 ```
 
-The **Portfolio checks** job runs on pull requests to `main`, pushes to `main` and manual requests. It tests the development server in Chromium and the built preview in Chromium and Firefox. It also checks isolated staging and production builds using synthetic data and a Wrangler dry run.
+Every push and pull request to `main` runs the full suite on **Ubuntu 24.04** and **Windows Server 2025**. Each platform tests the development server in Chromium, the built preview in Chromium and Firefox, and isolated staging and production builds. **Portfolio checks** passes only when both platforms pass.
 
 [Command reference](docs/reference.md#development-commands) · [Test coverage](docs/reference.md#release-checks) · [Manual release checks](Plan.md#manual-release-checks)
 

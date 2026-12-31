@@ -11,14 +11,14 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: release-checks-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   verify:
-    name: Portfolio checks
-    runs-on: ubuntu-24.04
+    name: Tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     env:
       CI: "true"
@@ -32,12 +32,27 @@ jobs:
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
-      - name: Install pinned npm and locked dependencies
+      - name: Install pinned npm
+        shell: bash
         run: |
-          npm install --global npm@11.21.3 --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/ci-npm" --ignore-scripts --no-audit --no-fund npm@11.21.3
+          echo "$RUNNER_TEMP/ci-npm/node_modules/.bin" >> "$GITHUB_PATH"
+      - name: Install locked dependencies
+        shell: bash
+        run: |
           test "npm@$(npm --version)" = "$(node -p "require('./package.json').packageManager")"
           npm ci --no-audit --no-fund
       - name: Install Playwright browsers
         run: npx --no-install playwright install --with-deps chromium firefox
       - name: Run type checks, tests and local release previews
         run: npm run check:release
+
+  # Keep a single required check for branch rules, even if a platform fails.
+  checks:
+    name: Portfolio checks
+    needs: verify
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require both platforms to pass
+        run: test "${{ needs.verify.result }}" = "success"

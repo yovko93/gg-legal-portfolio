@@ -61,7 +61,9 @@ To test the built site, leave the preview running and set `$env:BASE_URL` to its
 
 ## Release checks
 
-Follow the [release check instructions](../README.md#automated-release-checks) from a clean checkout. The [release workflow](../.github/workflows/release-checks.yml) runs the **Portfolio checks** job on pull requests targeting `main`, pushes to `main` and manual dispatch. The job has read-only repository access. It does not deploy, use provider secrets or upload test artifacts. To enforce a successful run at merge time, the repository ruleset for `main` must require this check.
+Follow the [release check instructions](../README.md#automated-release-checks) from a clean checkout. The [release workflow](../.github/workflows/release-checks.yml) runs `npm run check:release` independently on Ubuntu 24.04 and Windows Server 2025 for every push and pull request to `main`, on manual dispatch and when called by the production workflow. A failure on one platform leaves the other running.
+
+The workflow has read-only repository access. It does not deploy, use provider secrets or upload test artifacts. To require both platforms before merging, select the combined **Portfolio checks** status in the repository ruleset for `main`.
 
 | Step | What it checks |
 | --- | --- |
