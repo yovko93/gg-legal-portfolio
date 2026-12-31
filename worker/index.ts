@@ -1,3 +1,5 @@
+import { handleInquiry } from "./inquiries";
+
 function json(body: Record<string, string>, status: number, headers: HeadersInit = {}): Response {
   const responseHeaders = new Headers(headers);
   responseHeaders.set("Cache-Control", "no-store");
@@ -15,11 +17,7 @@ export default {
       return json({ status: "ok", mailMode: env.MAIL_MODE }, 200);
     }
 
-    // M4 and M5 will validate the request and send the notification.
-    // In M1, never read visitor data or report a successful submission.
-    if (pathname === "/api/inquiries" && request.method === "POST") {
-      return json({ error: "inquiries_unavailable" }, 503);
-    }
+    if (pathname === "/api/inquiries") return handleInquiry(request, env);
 
     return pathname.startsWith("/api/")
       ? json({ error: "not_found" }, 404)

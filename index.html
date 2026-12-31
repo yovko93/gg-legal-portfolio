@@ -370,6 +370,11 @@
             <p>Черновата ви е запазена до презареждане на страницата.</p>
             <div class="direct-contact">{{publicEmail}} <span>{{publicPhone}}</span></div>
           </div>
+          <div id="verification" hidden>
+            <p class="hint">Проверка за сигурност…</p>
+            <div id="challenge" data-sitekey="{{turnstileSiteKey}}"></div>
+            <button type="button" class="button outline" id="cancel-challenge">Откажете проверката</button>
+          </div>
           <button type="button" class="button primary" id="send">
             <svg class="ico" aria-hidden="true"><use href="#mail" /></svg>
             <span>Изпрати запитването</span>

@@ -1,5 +1,6 @@
 export const serviceIds = ["appeal", "contract", "authority", "bidder"] as const;
 export const messageLimit = 2000;
+export const inquiryAction = "inquiry";
 export type ServiceId = (typeof serviceIds)[number];
 
 export function isService(value: string | undefined): value is ServiceId {
@@ -21,6 +22,13 @@ export type Inquiry = {
   message: string;
   deadline?: string;
 };
+
+// Only these fields survive across retries or reach the email adapter.
+export type Submission = Inquiry & { submissionId: string };
+
+export function isChallengeToken(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0 && value.length <= 2048 && !/\s/.test(value);
+}
 
 type ValidationResult =
   { ok: true; value: Inquiry } | { ok: false; field: keyof InquiryFields; error: string };

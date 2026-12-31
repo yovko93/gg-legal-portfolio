@@ -1,6 +1,4 @@
-import type { Inquiry } from "../shared/inquiry";
-
-export type Submission = Inquiry & { submissionId: string };
+import type { Inquiry, Submission } from "../shared/inquiry";
 
 export function prepareSubmission(inquiry: Inquiry, previous?: Submission): Submission {
   if (
@@ -29,20 +27,19 @@ function retryTime(header: string | null) {
   return Number.isFinite(date) ? Math.max(now, date) : now + 60_000;
 }
 
-export async function sendInquiry(submission: Submission): Promise<SubmissionResult> {
+export async function sendInquiry(submission: Submission, turnstileToken: string): Promise<SubmissionResult> {
   const uncertain = {
     accepted: false,
     message: "Не успяхме да потвърдим изпращането. Опитайте отново.",
   } as const;
   try {
-    // M4 will obtain a fresh Turnstile token here, separately from the retryable payload.
     const response = await fetch("/api/inquiries", {
       method: "POST",
       mode: "same-origin",
       redirect: "error",
       cache: "no-store",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(submission),
+      body: JSON.stringify({ ...submission, turnstileToken }),
       signal: AbortSignal.timeout(15_000),
     });
     if (response.status === 202) {

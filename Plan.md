@@ -4,7 +4,7 @@
 
 **Design baseline** · Approved Variant 2. The private prototype stays separate from the public source tree. Its light palette is the reference for the first visit.
 
-**Status** · M1, M2, M2.1 and M3 are implemented. Edit the [public content](appsettings.json) using the [editing guide](README.md#edit-website-content). The [public GitHub repository](https://github.com/yovko93/gg-legal-portfolio) uses `main` as its default branch. The form now submits only after explicit review and confirmation. M4 is next. The Worker returns HTTP 503 until the protected API and email service are ready.
+**Status** · M1 through M4 are implemented. Edit the [public content](appsettings.json) using the [editing guide](README.md#edit-website-content). The [public GitHub repository](https://github.com/yovko93/gg-legal-portfolio) uses `main` as its default branch. The [inquiry API](README.md#inquiry-api-and-protection) enforces origin, rate, input and Turnstile checks. Live credentials and delivery are still disabled. M5 connects the email service and verifies receipt.
 
 ## 1. Architecture decision
 
@@ -112,13 +112,13 @@ npm run preview
 - [x] **M3.4** Show “Изпращане…” while waiting. Block repeated submits and edits during the request. Announce results to assistive technology. Clear only the accepted draft.
 - [x] **M3.5** Keep the draft and provide retry and direct contact options on failure. If scripts or bot verification cannot load, the public email and phone should remain reachable in the HTML.
 
-**Acceptance** · Opening, previewing, copying, editing or closing a draft sends zero emails. A single explicit send starts one request. A failed request retains the text and deadline.
+**Acceptance** · Opening, previewing, copying, editing or closing a draft sends zero emails. A single explicit send starts at most one inquiry POST after verification. A failed request retains the text and deadline.
 
 **Verification** · Chromium tests passed against both local development and the production build served locally. The tests cover all four services, separate drafts, local review and copy, single submission, recovery after network failure and throttling, and deadline validation at Sofia midnight. The local Worker returned HTTP 503. Intercepted HTTP 202 responses verified the reference display and clearing only the accepted draft. No email was sent.
 
 #### Request contract
 
-The table describes the launch contract. The M3 browser sends the inquiry fields and `submissionId` to the disabled endpoint. M4.3 will obtain and verify a fresh `turnstileToken` on each attempt. The client never supplies a sender or recipient.
+The browser submits the reviewed fields, a stable `submissionId` and a fresh `turnstileToken` on each confirmed attempt. A cancelled or failed challenge leaves the draft in the browser. The client never supplies a sender or recipient.
 
 Send JSON over HTTPS to `POST /api/inquiries`. Never place form values in URLs. Field limits below are project defaults.
 
@@ -129,16 +129,16 @@ Send JSON over HTTPS to `POST /api/inquiries`. Never place form values in URLs. 
 | `name` | Yes | 1–100 characters after trimming. Accept Bulgarian names on a single line. |
 | `message` | Yes | 1–2,000 characters after trimming. Preserve internal line breaks. |
 | `deadline` | No | Valid calendar date in `YYYY-MM-DD` format, today or later in `Europe/Sofia`. Omit if empty. |
-| `submissionId` | Yes | Random UUID, reused for an unchanged retry. Generate a new one after a material edit or new inquiry. |
-| `turnstileToken` | Yes | Fresh token for the current attempt. Exclude it from email content and logs. |
+| `submissionId` | Yes | Random UUID v4, reused for an unchanged retry. Generate a new one after a material edit or new inquiry. |
+| `turnstileToken` | Yes | Fresh token for the current attempt, up to 2,048 characters. Exclude it from email content and logs. |
 
 ### M4 — Inquiry API and protection
 
-- [ ] **M4.1** Allow POST with JSON from the expected origin. Enforce a 32 KiB request limit, including streamed bodies. Validate the schema again in the Worker. Reject unknown mail headers, recipients and attachments.
-- [ ] **M4.2** Start with a configurable limit of five attempts per minute per source IP for this endpoint. Use trusted edge metadata and keep raw IPs out of application logs. Treat this limit as approximate per Cloudflare location.
-- [ ] **M4.3** Request a Turnstile token at final submission. Verify it through Siteverify in the Worker and check the expected hostname and action. On expiry or failure, obtain a fresh token before another attempt.
-- [ ] **M4.4** Call the email service only after the checks pass. Use bounded timeouts. Respond with JSON, `Cache-Control: no-store`, a safe status code and an opaque reference. Exclude provider error details.
-- [ ] **M4.5** Log only the reference, outcome, duration and, if useful for support, provider message ID. Disable request body logging and prevent monitoring tools from collecting form contents.
+- [x] **M4.1** Allow POST with JSON from the expected origin. Enforce a 32 KiB request limit, including streamed bodies. Validate the schema again in the Worker. Reject unknown mail headers, recipients and attachments.
+- [x] **M4.2** Start with a configurable limit of five attempts per minute per source IP for this endpoint. Use trusted edge metadata and keep raw IPs out of application logs. Treat this limit as approximate per Cloudflare location.
+- [x] **M4.3** Request a Turnstile token at final submission. Verify it through Siteverify in the Worker and check the expected hostname and action. On expiry or failure, obtain a fresh token before another attempt.
+- [x] **M4.4** Call the email service only after the checks pass. Use bounded timeouts. Respond with JSON, `Cache-Control: no-store`, a safe status code and an opaque reference. Exclude provider error details.
+- [x] **M4.5** Log only the reference, outcome, duration and, if useful for support, provider message ID. Disable request body logging and prevent monitoring tools from collecting form contents.
 
 | Response | Visitor experience |
 | --- | --- |
@@ -148,13 +148,17 @@ Send JSON over HTTPS to `POST /api/inquiries`. Never place form values in URLs. 
 | `429` from local throttling | Ask the visitor to wait and respect `Retry-After`. |
 | `503` or timeout | Explain that sending could not be confirmed. Preserve the draft, offer retry and show direct contacts. |
 
-**Acceptance** · Invalid input, a failed bot check or a throttled request makes zero provider calls. No credential appears in client assets or logs.
+**Acceptance** · Invalid or throttled requests make zero external calls. A failed bot check makes zero email calls. No credential appears in client assets or logs.
+
+**Verification** · Local development and preview checks exercised the Worker, including a sixth attempt returning 429. Tests covered streamed bodies, mandatory names, rejected origins, wrong challenge hostnames and actions, expiry, cancellation, late responses, safe logs and simulated email acceptance. Local builds for staging and production included the public site key and excluded synthetic secret markers. Live Turnstile verification and mailbox receipt remain staging checks.
+
+**Delivery boundary** · Without a public site key the browser keeps the draft locally. The local Worker never contacts external providers. In staging and production, a valid request still receives HTTP 503 until the M5 adapter is connected. The adapter must pass its abort signal to the provider and keep the email payload stable on unchanged retries. The per-request response reference is separate from the submission ID.
 
 ### M5 — Inquiry email service
 
 **Launch requirement** · When a valid inquiry is submitted, send one notification to Georgi’s designated mailbox. A normal Reply in his mail client should address the visitor. A visitor confirmation email is outside v1.
 
-- [ ] **M5.1** Define `InquiryEmailService.send(inquiry)` and implement a fake for local development and CI. The production adapter calls the provider’s HTTPS API from the Worker.
+- [ ] **M5.1** Implement a fake for local development and CI using the M4 `InquiryEmailService.send(inquiry, signal)` interface. The production adapter calls the provider’s HTTPS API from the Worker.
 - [ ] **M5.2** Configure a verified sending subdomain. Publish the exact SPF, DKIM and return-path records supplied by the provider. Review DMARC alignment and preserve the existing incoming mailbox’s MX records.
 - [ ] **M5.3** Use a sending-only key scoped to the domain. Store `RESEND_API_KEY` and `TURNSTILE_SECRET_KEY` as Worker secrets. Set `MAIL_FROM`, `INQUIRY_TO` and `ALLOWED_ORIGIN` on the server per environment. Only the public Turnstile site key belongs in the client.
 - [ ] **M5.4** Build the subject from an allowlisted Bulgarian service label and a short reference. Use plain text, keep the reply address separate from the sender and disable open/click tracking.

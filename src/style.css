@@ -1017,6 +1017,13 @@ select {
   opacity: 0.65;
   cursor: wait;
 }
+#verification {
+  text-align: center;
+}
+#challenge:not(:empty) {
+  margin-top: 12px;
+}
+#cancel-challenge,
 #send {
   width: 100%;
   margin-top: 14px;
