@@ -1,0 +1,42 @@
+name: Release checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Portfolio checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CI: "true"
+      WRANGLER_SEND_METRICS: "false"
+      CLOUDFLARE_CF_FETCH_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Install pinned npm and locked dependencies
+        run: |
+          npm install --global npm@11.21.3 --no-audit --no-fund
+          test "npm@$(npm --version)" = "$(node -p "require('./package.json').packageManager")"
+          npm ci --no-audit --no-fund
+      - name: Install Playwright browsers
+        run: npx --no-install playwright install --with-deps chromium firefox
+      - name: Run type checks, tests and local release previews
+        run: npm run check:release
