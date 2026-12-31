@@ -1,4 +1,5 @@
 import { handleInquiry } from "./inquiries";
+import { notFoundPage } from "./not-found";
 
 function json(body: Record<string, string>, status: number, headers: HeadersInit = {}): Response {
   const responseHeaders = new Headers(headers);
@@ -19,8 +20,15 @@ export default {
 
     if (pathname === "/api/inquiries") return handleInquiry(request, env);
 
-    return pathname.startsWith("/api/")
-      ? json({ error: "not_found" }, 404)
-      : new Response("Not found", { status: 404 });
+    if (pathname.startsWith("/api/")) return json({ error: "not_found" }, 404);
+
+    return new Response(request.method === "HEAD" ? null : notFoundPage, {
+      status: 404,
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "X-Robots-Tag": "noindex",
+        "Referrer-Policy": "no-referrer",
+      },
+    });
   },
 } satisfies ExportedHandler<Env>;

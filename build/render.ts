@@ -1,6 +1,11 @@
+import { readFileSync } from "node:fs";
 import { serviceIds } from "../shared/inquiry.ts";
 import { serviceIcons } from "../src/services.ts";
 import type { Settings } from "./settings.ts";
+import type { PagePath } from "./search.ts";
+
+const themeScript = readFileSync(new URL("./theme-script.html", import.meta.url), "utf8");
+const themeToggle = readFileSync(new URL("./theme-toggle.html", import.meta.url), "utf8");
 
 function escapeHtml(text: string) {
   return text
@@ -53,27 +58,87 @@ function faqContent(faq: Settings["faq"]) {
   };
 }
 
-export function renderPage(html: string, settings: Settings, turnstileSiteKey = "", localPreview = false) {
-  const { profile, hero, contact, services, process, faq, seo } = settings;
+function metadata(title: string, description: string, origin: string, path: PagePath) {
+  const tags = [
+    '<meta property="og:type" content="website" />',
+    '<meta property="og:locale" content="bg_BG" />',
+    `<meta property="og:title" content="${title}" />`,
+    `<meta property="og:description" content="${description}" />`,
+    '<meta name="twitter:card" content="summary_large_image" />',
+  ];
+  if (origin) {
+    const url = escapeHtml(origin + path);
+    tags.push(
+      `<link rel="canonical" href="${url}" />`,
+      `<meta property="og:url" content="${url}" />`,
+      `<meta property="og:image" content="${escapeHtml(origin)}/assets/documents.webp" />`,
+      '<meta property="og:image:alt" content="Документи на работното бюро" />',
+    );
+  } else {
+    tags.push('<meta name="robots" content="noindex, nofollow" />');
+  }
+  return tags.join("\n    ");
+}
+
+type RenderOptions = {
+  path?: PagePath;
+  origin?: string;
+  turnstileSiteKey?: string;
+  localPreview?: boolean;
+  mailEnabled?: boolean;
+};
+
+export function renderPage(html: string, settings: Settings, options: RenderOptions = {}) {
+  const { path = "/", origin = "", turnstileSiteKey = "", localPreview = false } = options;
+  const { profile, hero, contact, services, process, faq, seo, privacy } = settings;
   const { name, profession } = profile;
   const professionLower = profession.toLocaleLowerCase("bg");
   const values = { name, profession, professionLower };
   const personalize = (text: string) =>
     text.replace(/\{(name|profession|professionLower)\}/g, (_, key: keyof typeof values) => values[key]);
+  const isPrivacy = path === "/privacy/";
+  const seoTitle = escapeHtml(isPrivacy ? privacy.title + " | " + name : personalize(seo.title));
+  const seoDescription = escapeHtml(personalize(isPrivacy ? privacy.description : seo.description));
+  const notice = localPreview
+    ? "Локален тест с примерни данни. Няма да бъде изпратен имейл."
+    : "Формата е в тестов режим. Използвайте само примерни данни.";
 
   // Keep the gold underline under the final word even when the headline changes.
   const words = hero.highlightedTitle.trim().split(/\s+/);
   const last = words.pop()!;
   const phone = contact.phone.replace(/[ ()-]/g, "");
   const slots = {
+    themeScript,
+    themeToggle,
+    testNotice: origin ? "" : `<p id="test-notice" class="hint">${notice}</p>`,
+    directOnly: origin && (!options.mailEnabled || !turnstileSiteKey) ? "true" : "false",
     localPreview: String(localPreview),
     turnstileSiteKey: escapeHtml(turnstileSiteKey),
     brandModifier: name.length > 7 || name.length + profession.length > 16 ? " extended" : "",
     name: escapeHtml(name),
     profession: escapeHtml(profession),
     professionLower: escapeHtml(professionLower),
-    seoTitle: escapeHtml(personalize(seo.title)),
-    seoDescription: escapeHtml(personalize(seo.description)),
+    seoTitle,
+    seoDescription,
+    searchMetadata: metadata(seoTitle, seoDescription, origin, path),
+    privacyTitle: escapeHtml(privacy.title),
+    privacyStatus: privacy.draft ? "Чернова за преглед" : "Лични данни",
+    privacySummary: escapeHtml(personalize(privacy.summary)),
+    privacyLinks: privacy.sections
+      .map(({ heading }, i) => `<li><a href="#section-${i + 1}">${escapeHtml(heading)}</a></li>`)
+      .join("\n"),
+    privacySections: privacy.sections
+      .map(
+        ({ heading, paragraphs }, i) =>
+          `<section aria-labelledby="section-${i + 1}">
+        <h2 id="section-${i + 1}" tabindex="-1">${escapeHtml(heading)}</h2>
+        ${paragraphs.map((p) => `<p>${escapeHtml(personalize(p))}</p>`).join("\n")}
+      </section>`,
+      )
+      .join("\n"),
+    privacyContact: privacy.draft
+      ? ""
+      : `<p>За въпроси и искания пишете на <a href="mailto:${escapeHtml(contact.email)}">${escapeHtml(contact.email)}</a>.</p>`,
     heroSubtitle: escapeHtml(hero.subtitle),
     heroTitle: escapeHtml(hero.title),
     highlightStart: escapeHtml(words.join(" ")),

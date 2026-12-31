@@ -4,7 +4,7 @@
 
 **Design baseline** · Approved Variant 2. The private prototype stays separate from the public source tree. Its light palette is the reference for the first visit.
 
-**Status** · M1 through M4 and the [local M5 simulation](README.md#try-the-inquiry-flow) are implemented. The [public GitHub repository](https://github.com/yovko93/gg-legal-portfolio) uses `main` as its default branch. The current scope is local simulation only. Remote sending remains disabled. Domain setup, credentials and actual inbox checks are pending. Edit [public content](appsettings.json) using the [editing guide](README.md#edit-website-content).
+**Status** · M1 through M4 and the [local M5 simulation](README.md#try-the-inquiry-flow) are implemented. M6 is in review. The [public GitHub repository](https://github.com/yovko93/gg-legal-portfolio) uses `main` as its default branch. Remote sending remains disabled. Public contacts, the domain, privacy approval and live checks are outstanding. Edit [public content](appsettings.json) using the [editing guide](README.md#edit-website-content).
 
 ## 1. Architecture decision
 
@@ -194,11 +194,21 @@ Subject: Ново запитване — Договори · 73A1F209
 
 ### M6 — Content, privacy and SEO
 
-- [ ] **M6.1** Confirm Georgi’s public name, professional designation, service descriptions, portrait, phone and email. Replace all sample content before public launch. Check `mailto:` and `tel:` links.
-- [ ] **M6.2** Put this warning beside the message field. “Опишете случая накратко. Не изпращайте ЕГН, номера на лични документи, здравни данни или поверителни материали.” Keep file uploads disabled.
+- [ ] **M6.1** Finalize public content.
+  - [x] Owner confirmed Георги Гърков, Юрист, the portrait and all four services.
+  - [x] Label sample contacts clearly and verify `mailto:` and `tel:` rendering with synthetic data. Keep the masked phone as text.
+  - [ ] Replace the sample heading, email and phone with approved values. Check the real links with JavaScript off.
+- [x] **M6.2** Put this warning beside the message field. “Опишете случая накратко. Не изпращайте ЕГН, номера на лични документи, здравни данни или поверителни материали.” Keep file uploads disabled.
 - [ ] **M6.3** Have the practice review the Bulgarian privacy notice and provider terms. Document who handles inquiries, purpose, legal basis, recipients, transfers, retention, rights and a contact for requests. Include mailbox deletion and access controls.
-- [ ] **M6.4** Link the privacy notice beside the final send control and in the contact section. Ensure it opens without losing a draft. Keep advertising and analytics out of the first release.
-- [ ] **M6.5** Set `lang="bg"`, titles, descriptions, canonical URLs, sharing metadata, sitemap, robots rules, favicon and a useful 404 page. Use only confirmed business facts. Keep staging access restricted and excluded from indexing.
+  - [x] Prepare the editable Bulgarian draft at `/privacy/` describing the local test and open decisions. See the [review checklist](README.md#review-the-privacy-notice).
+  - [ ] Confirm the controller, provider arrangements, applicable legal basis, mailbox controls and retention. Replace the draft after review.
+- [x] **M6.4** Link the privacy notice beside the final send control and in the contact section. Ensure it opens without losing a draft. Keep advertising and analytics out of the first release.
+- [ ] **M6.5** Prepare both pages for search and sharing.
+  - [x] Render Bulgarian HTML, distinct titles, descriptions, sharing metadata and favicon. Return helpful Bulgarian HTML for unknown pages and JSON for unknown API routes.
+  - [x] Exclude previews from indexing. Disable the public Workers subdomain and preview URLs for staging. Generate canonical links and a two-page sitemap only for reviewed production builds.
+  - [ ] Set the confirmed public domain, verify final URLs and sharing previews, and check signed-out access restrictions before opening any staging route.
+
+**Verification** · Local development and built preview checks covered both themes, keyboard navigation, the field warning, the new tab and draft preservation. Both pages are readable without JavaScript. Checked privacy layouts from 320 to 1440 CSS pixels. Verified the staging configuration locally. The named production build rejected the draft and sample contacts. An isolated synthetic build verified direct contact fallback, canonical URLs, sitemap and robots rules. No domain, provider or access policy was configured remotely.
 
 **Acceptance** · The owner has reviewed the copy and data handling. Production contains no example contacts or demo-only instructions. Public contact options work without JavaScript.
 
@@ -228,7 +238,7 @@ Subject: Ново запитване — Договори · 73A1F209
 | --- | --- | --- |
 | Chosen domain and access to DNS | Owner or domain administrator | Required for live M5 testing |
 | Approved test recipient and actual destination mailbox | Georgi | Before any live mail test |
-| Public email, phone, title and final text | Georgi | M6 |
+| Public email, phone and final privacy copy | Georgi | M6 |
 | Data location, retention, privacy notice and provider acceptance | Practice owner | Before handling live inquiries |
 | Release approval and mailbox monitoring contact | Practice owner | M8 |
 
@@ -245,3 +255,5 @@ Initial review on 30 December 2026. Resend documentation rechecked on 31 Decembe
 - [Resend retry keys](https://resend.com/docs/dashboard/emails/idempotency-keys), [delivery events](https://resend.com/docs/webhooks/event-types) and [data storage and retention](https://trust.resend.com/faq)
 - [Workers testing](https://developers.cloudflare.com/workers/testing/vitest-integration/) and [GitHub Actions deployment](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/)
 - [European Commission guidance on data minimisation and retention](https://commission.europa.eu/law/law-topic/data-protection/information-business-and-organisations/principles-gdpr_en) and [information for individuals](https://commission.europa.eu/law/law-topic/data-protection/information-individuals_en)
+- [GDPR in Bulgarian](https://eur-lex.europa.eu/eli/reg/2016/679/oj?locale=BG) and [Bulgarian Commission for Personal Data Protection](https://cpdp.bg/)
+- [Vite multi-page builds](https://vite.dev/guide/build#multi-page-app), [Workers route access](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/) and [Google guidance on noindex](https://developers.google.com/search/docs/crawling-indexing/block-indexing)

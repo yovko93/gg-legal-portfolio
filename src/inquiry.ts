@@ -142,9 +142,8 @@ function display(view: "edit" | "review" | "success") {
   form.hidden = view !== "edit";
   review.hidden = view !== "review";
   success.hidden = view !== "success";
-  byId("test-notice").hidden = view === "success";
-  if (localPreview())
-    byId("test-notice").textContent = "Локален тест с примерни данни. Няма да бъде изпратен имейл.";
+  const notice = document.getElementById("test-notice");
+  if (notice) notice.hidden = view === "success";
   simulation.hidden = true;
   simulation.textContent = "";
   byId("step").textContent =
@@ -205,9 +204,16 @@ form.addEventListener("submit", (event) => {
   preview = result.value;
   output.value = formatReview(preview);
   display("review");
-  send.hidden = false;
-  if (reviewExpired(preview)) return;
-  updateSend();
+  send.hidden = review.dataset.directOnly === "true";
+  if (send.hidden) {
+    failure.hidden = false;
+    byId("failure-message").setAttribute("role", "status");
+    byId("failure-message").textContent =
+      "Изпращането през сайта е изключено. Копирайте текста и се свържете с мен директно.";
+  } else {
+    if (reviewExpired(preview)) return;
+    updateSend();
+  }
   output.scrollTop = 0;
   output.focus({ preventScroll: true });
 });

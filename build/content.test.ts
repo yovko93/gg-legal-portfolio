@@ -9,7 +9,7 @@ describe("Public content", () => {
   it("renders only the public widget setting as an escaped attribute and loads no script on page view", () => {
     const settings = readSettings();
     expect(renderPage(html, settings)).toContain('id="challenge" data-sitekey=""');
-    const page = renderPage(html, settings, 'example" data-extra="test');
+    const page = renderPage(html, settings, { turnstileSiteKey: 'example" data-extra="test' });
     expect(page).toContain('data-sitekey="example&quot; data-extra=&quot;test"');
     expect(page).not.toContain("challenges.cloudflare.com");
   });

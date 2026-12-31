@@ -58,7 +58,26 @@ const settings = z.strictObject({
         ),
     ]),
   }),
-  seo: z.strictObject({ title: template, description: template }),
+  privacy: z.strictObject({
+    draft: z.boolean(),
+    title: text,
+    description: template,
+    summary: template,
+    sections: z.array(z.strictObject({ heading: text, paragraphs: z.array(template).min(1) })).min(1),
+  }),
+  seo: z.strictObject({
+    origin: z.union([
+      z.literal(""),
+      z
+        .url({ protocol: /^https$/, hostname: z.regexes.domain })
+        .refine(
+          (value) => URL.canParse(value) && value === new URL(value).origin,
+          "Use only an HTTPS origin without a trailing slash",
+        ),
+    ]),
+    title: template,
+    description: template,
+  }),
 });
 
 export type Settings = z.infer<typeof settings>;
