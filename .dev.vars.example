@@ -1,10 +1,7 @@
-# Optional Worker settings. Local development and tests need no credentials.
-# Select a separate HTTPS origin for each remote environment in wrangler.jsonc.
-# Configure the matching TURNSTILE_SECRET_KEY as a Worker secret outside Git.
+# Local simulation needs no credentials. Keep this example empty.
+# Configure these Worker secrets separately for each approved remote environment.
 # Only the public VITE_TURNSTILE_SITE_KEY belongs in the Vite build environment.
 TURNSTILE_SECRET_KEY=""
-
-# Reserved for M5. Never put real settings here.
-MAIL_FROM="forms@notify.example.com"
-INQUIRY_TO="office@example.com"
 RESEND_API_KEY=""
+MAIL_FROM=""
+INQUIRY_TO=""

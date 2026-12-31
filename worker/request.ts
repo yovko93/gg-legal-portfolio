@@ -1,8 +1,7 @@
-import { isChallengeToken, validateInquiry, type Submission } from "../shared/inquiry";
+import { isChallengeToken, uuidV4, validateInquiry, type Submission } from "../shared/inquiry";
 
 export const maxBodyBytes = 32 * 1024;
 const jsonType = /^application\/json(?:\s*;\s*charset\s*=\s*(?:utf-8|"utf-8"))?$/i;
-const uuidV4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const allowedFields = new Set([
   "service",
   "email",

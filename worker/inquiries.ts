@@ -1,13 +1,16 @@
-import type { Submission } from "../shared/inquiry";
+import { inquiryReference, isLoopback, previewPrefix, uuidV4, type Submission } from "../shared/inquiry";
+import { MailDeliveryError } from "./email/resend";
+import { configuredMail, simulatedMail, type MailSettings } from "./email/service";
 import { readInquiry } from "./request";
 import { verifyTurnstile } from "./turnstile";
 
-type InquiryEnv = Pick<Env, "APP_ENV" | "INQUIRY_LIMIT"> & {
-  ALLOWED_ORIGIN?: string;
-  TURNSTILE_SECRET_KEY?: string;
-};
+type InquiryEnv = MailSettings &
+  Pick<Env, "INQUIRY_LIMIT"> & {
+    ALLOWED_ORIGIN?: string;
+    TURNSTILE_SECRET_KEY?: string;
+  };
 
-// M5 supplies the adapter. Only validated fields and the stable submission ID cross this boundary.
+// Only validated fields and the stable submission ID cross this boundary.
 export interface InquiryEmailService {
   send(inquiry: Submission, signal: AbortSignal): Promise<{ messageId: string }>;
 }
@@ -38,12 +41,17 @@ async function bounded<T>(ms: number, run: (signal: AbortSignal) => Promise<T>):
 
 export async function handleInquiry(request: Request, env: InquiryEnv, mail?: InquiryEmailService) {
   const start = Date.now();
-  const reference = crypto.randomUUID();
+  let reference: string = crypto.randomUUID();
 
   function respond(status: number, outcome: string, extra: Record<string, string> = {}) {
     // Never log a request, a binding key, an exception or an upstream response.
     console.info({ reference, outcome, durationMs: Date.now() - start });
-    const body = status === 202 ? { reference } : { error: outcome, reference };
+    const body =
+      status === 202
+        ? { reference }
+        : status === 200
+          ? { reference, simulated: true }
+          : { error: outcome.startsWith("mail_") ? "submission_unconfirmed" : outcome, reference };
     return Response.json(body, { status, headers: { "Cache-Control": "no-store", ...extra } });
   }
 
@@ -54,7 +62,7 @@ export async function handleInquiry(request: Request, env: InquiryEnv, mail?: In
 
   const local = env.APP_ENV === "local";
   if (local) {
-    if (!["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) return respond(403, "origin_rejected");
+    if (!isLoopback(url.hostname)) return respond(403, "origin_rejected");
   } else {
     if (!env.ALLOWED_ORIGIN) return respond(503, "inquiries_unavailable");
     if (url.protocol !== "https:" || url.origin !== env.ALLOWED_ORIGIN) {
@@ -73,22 +81,35 @@ export async function handleInquiry(request: Request, env: InquiryEnv, mail?: In
     const input = await bounded(3_000, (signal) => readInquiry(request, signal));
     if (!input.ok) return respond(input.status, inputErrors[input.status]);
 
-    // Local dev/CI never contacts a provider, even if a secrets file is present.
-    if (local) return respond(503, "inquiries_unavailable");
+    // Both the loopback origin and the server's environment must allow a simulation.
+    // A local preview marker can never authorize a real delivery.
+    const preview = input.token.startsWith(previewPrefix);
+    if (local) {
+      if (env.MAIL_MODE !== "simulated" || !preview) return respond(503, "inquiries_unavailable");
+      if (!uuidV4.test(input.token.slice(previewPrefix.length))) return respond(403, "verification_failed");
+      await bounded(5_000, (signal) => simulatedMail.send(input.inquiry, signal));
+      reference = inquiryReference(input.inquiry.submissionId);
+      return respond(200, "simulated");
+    }
+
+    if (preview) return respond(403, "verification_failed");
+    if (env.MAIL_MODE !== "resend") return respond(503, "inquiries_unavailable");
+    const delivery = mail ?? configuredMail(env);
     const secret = env.TURNSTILE_SECRET_KEY;
-    if (!secret?.trim()) return respond(503, "inquiries_unavailable");
+    if (!delivery || !secret?.trim()) return respond(503, "inquiries_unavailable");
     const verified = await bounded(4_000, (signal) =>
       verifyTurnstile(input.token, secret, url.hostname, signal),
     );
     if (!verified) return respond(403, "verification_failed");
 
-    if (!mail) return respond(503, "inquiries_unavailable");
-    const receipt = await bounded(5_000, (signal) => mail.send(input.inquiry, signal));
+    const receipt = await bounded(5_000, (signal) => delivery.send(input.inquiry, signal));
     if (typeof receipt?.messageId !== "string" || !receipt.messageId.trim()) {
       return respond(503, "submission_unconfirmed");
     }
+    reference = inquiryReference(input.inquiry.submissionId);
     return respond(202, "accepted");
-  } catch {
+  } catch (error) {
+    if (error instanceof MailDeliveryError) return respond(503, "mail_" + error.kind);
     return respond(503, "submission_unconfirmed");
   }
 }
